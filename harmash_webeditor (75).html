@@ -1,0 +1,2518 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>لعبة كود نيمز - النسخة الاحترافية</title>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@600;800;900&display=swap" rel="stylesheet">
+
+    <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+
+    <style>
+        /* ================= المتغيرات الأساسية ================= */
+        :root {
+            --red-base: #d32f2f;
+            --red-dark: #a00000;
+            --blue-base: #0288d1;
+            --blue-dark: #01579b;
+            --neutral-base: #e4d5b7;
+            --neutral-dark: #c2b08a;
+            --neutral-text: #4a3b22;
+            --black-base: #2c2c2c;
+            --black-dark: #000000;
+            --bg-dark: #121212;
+            --bg-game: radial-gradient(circle at center, #3a1515 0%, #120505 100%);
+            --ui-scale: 1;
+            --card-scale: 1;
+            --font-scale: 1;
+        }
+
+        /* ================= الحركات الأساسية الجديدة (Epic Effects) ================= */
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+        @keyframes popIn {
+            0% { transform: scale(0.8); opacity: 0; }
+            70% { transform: scale(1.05); }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        @keyframes slideUp {
+            from { opacity: 0; transform: translateY(40px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        @keyframes epicPulseGlow {
+            0% { box-shadow: 0 0 10px rgba(251, 192, 45, 0.3), inset 0 0 10px rgba(251, 192, 45, 0.2); border-color: rgba(251, 192, 45, 0.5); transform: translateY(0); }
+            50% { box-shadow: 0 0 30px rgba(251, 192, 45, 1), inset 0 0 20px rgba(251, 192, 45, 0.5); border-color: #fbc02d; transform: translateY(-3px); }
+            100% { box-shadow: 0 0 10px rgba(251, 192, 45, 0.3), inset 0 0 10px rgba(251, 192, 45, 0.2); border-color: rgba(251, 192, 45, 0.5); transform: translateY(0); }
+        }
+        @keyframes bgBreathe {
+            0% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
+        @keyframes cardRevealEpic {
+            0% { transform: scale(1); filter: brightness(1); }
+            40% { transform: scale(1.1) rotateX(15deg) translateY(-10px); filter: brightness(1.5); box-shadow: 0 15px 30px rgba(0,0,0,0.6); }
+            100% { transform: scale(1) rotateX(0) translateY(0); filter: grayscale(10%) brightness(0.9); box-shadow: inset 0 0 25px rgba(0,0,0,0.7); }
+        }
+        @keyframes fadeInOverlay {
+            0% { opacity: 0; transform: scale(1.2); }
+            100% { opacity: 0.35; transform: scale(1); }
+        }
+        @keyframes slideBanner {
+            0% { transform: translateX(100vw); opacity: 0; }
+            10% { transform: translateX(0); opacity: 1; }
+            90% { transform: translateX(0); opacity: 1; }
+            100% { transform: translateX(-100vw); opacity: 0; }
+        }
+        @keyframes floatBtn {
+            0% { transform: translateY(0px); }
+            50% { transform: translateY(-4px); }
+            100% { transform: translateY(0px); }
+        }
+
+        /* ================= التنسيقات العامة ================= */
+        body {
+            margin: 0;
+            padding: 0;
+            background-color: var(--bg-dark);
+            color: #D4AF37;
+            font-family: 'Cairo', sans-serif;
+            text-align: center;
+            overflow-x: hidden;
+            min-height: 100vh;
+            transition: background 0.8s ease;
+            font-size: calc(16px * var(--font-scale));
+            position: relative;
+        }
+        body::before {
+            content: '';
+            position: fixed;
+            top: -50%; left: -50%;
+            width: 200%; height: 200%;
+            background: radial-gradient(circle, rgba(212,175,55,0.03) 0%, rgba(0,0,0,0) 60%);
+            z-index: -1;
+            animation: bgBreathe 20s infinite linear;
+            pointer-events: none;
+        }
+        body.game-active {
+            background: var(--bg-game);
+            background-size: 200% 200%;
+            animation: bgBreathe 15s ease infinite;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        #nameScreen, #rolesScreen {
+            padding: 20px;
+            box-sizing: border-box;
+            animation: fadeIn 0.6s ease-out;
+        }
+        #rolesScreen, #gameScreen { display: none; }
+        #gameScreen {
+            padding: 10px;
+            height: 100vh;
+            flex-direction: column;
+            animation: fadeIn 0.8s ease-out;
+        }
+
+        .top-controls {
+            display: flex;
+            justify-content: flex-end;
+            align-items: center;
+            padding: 10px 0;
+            gap: 10px;
+        }
+
+        .icon-btn, .mode-btn, .leave-role-btn, .enter-btn, .random-teams-btn, .settings-btn, .surrender-btn {
+            transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
+            font-family: 'Cairo', sans-serif;
+        }
+        .icon-btn {
+            background: #222;
+            border: 1px solid rgba(212, 175, 55, 0.5);
+            color: #D4AF37;
+            padding: 8px 15px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: 800;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.3);
+        }
+        .icon-btn:hover {
+            background: #333;
+            border-color: #D4AF37;
+            transform: translateY(-3px);
+            box-shadow: 0 6px 15px rgba(212, 175, 55, 0.3);
+        }
+
+        .random-teams-btn {
+            background: linear-gradient(145deg, #ffffff, #e0e0e0);
+            color: #111;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 10px;
+            font-weight: 900;
+            cursor: pointer;
+            box-shadow: 0 4px 15px rgba(255,255,255,0.2);
+            animation: floatBtn 3s infinite ease-in-out;
+        }
+        .random-teams-btn:hover {
+            transform: scale(1.05) translateY(-2px);
+            background: #fff;
+            box-shadow: 0 8px 20px rgba(255,255,255,0.4);
+        }
+
+        .settings-btn {
+            background: transparent;
+            border: none;
+            font-size: 28px;
+            cursor: pointer;
+            color: #D4AF37;
+            padding: 5px 10px;
+            border-radius: 8px;
+            transition: 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+        .settings-btn:hover {
+            background: rgba(255,255,255,0.1);
+            transform: rotate(45deg) scale(1.1);
+        }
+
+        .settings-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.8);
+            backdrop-filter: blur(15px);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 2000;
+            animation: fadeIn 0.3s ease;
+        }
+        .settings-box {
+            background: linear-gradient(145deg, #1e1e1e, #111);
+            border: 2px solid #D4AF37;
+            border-radius: 20px;
+            padding: 30px;
+            max-width: 500px;
+            width: 90%;
+            box-shadow: 0 30px 60px rgba(0,0,0,0.9), 0 0 30px rgba(212, 175, 55, 0.1);
+            animation: popIn 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+        .settings-box h3 {
+            color: #D4AF37;
+            margin-top: 0;
+            margin-bottom: 25px;
+            font-size: 26px;
+            text-shadow: 0 2px 10px rgba(212,175,55,0.3);
+        }
+        .settings-slider-group {
+            margin-bottom: 25px;
+            text-align: right;
+            background: rgba(0,0,0,0.3);
+            padding: 15px;
+            border-radius: 12px;
+            border: 1px solid rgba(255,255,255,0.05);
+        }
+        .settings-slider-group label {
+            display: block;
+            color: #eee;
+            font-weight: 800;
+            margin-bottom: 12px;
+            font-size: 16px;
+        }
+        .settings-slider-group input[type="range"] {
+            width: 100%;
+            accent-color: #D4AF37;
+            background: #444;
+            height: 8px;
+            border-radius: 10px;
+            outline: none;
+            transition: 0.2s;
+        }
+        .settings-slider-group input[type="range"]:hover { accent-color: #f3c22b; }
+        .settings-slider-group .value-display {
+            color: #D4AF37;
+            font-weight: 900;
+            margin-right: 10px;
+            float: left;
+        }
+        .settings-actions {
+            display: flex;
+            gap: 12px;
+            justify-content: center;
+            margin-top: 20px;
+            flex-wrap: wrap;
+        }
+        .settings-actions button {
+            padding: 12px 25px;
+            border-radius: 12px;
+            border: none;
+            font-weight: 900;
+            cursor: pointer;
+            transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
+            font-family: 'Cairo', sans-serif;
+            font-size: 16px;
+        }
+        .settings-actions .close-settings {
+            background: #444;
+            color: white;
+        }
+        .settings-actions .close-settings:hover { background: #666; transform: translateY(-2px); }
+        
+        .settings-actions .surrender-in-settings {
+            background: linear-gradient(145deg, #d32f2f, #9a0000);
+            color: white;
+            box-shadow: 0 4px 15px rgba(211, 47, 47, 0.3);
+        }
+        .settings-actions .surrender-in-settings:hover {
+            background: #f44336; transform: translateY(-2px); box-shadow: 0 6px 20px rgba(211, 47, 47, 0.5);
+        }
+        
+        .settings-actions .save-scale-btn {
+            background: linear-gradient(145deg, #2e7d32, #1b5e20);
+            color: white;
+            box-shadow: 0 4px 15px rgba(46, 125, 50, 0.3);
+        }
+        .settings-actions .save-scale-btn:hover {
+            background: #4caf50; transform: translateY(-2px); box-shadow: 0 6px 20px rgba(46, 125, 50, 0.5);
+        }
+
+        /* ================= باقي التنسيقات ================= */
+        #countdownText {
+            color: #32CD32;
+            font-size: 32px;
+            font-weight: 900;
+            display: none;
+            margin-left: 10px;
+            text-shadow: 0 0 15px rgba(50, 205, 50, 0.8);
+            animation: popIn 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        .input-group {
+            margin-bottom: 25px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            animation: slideUp 0.6s ease-out;
+        }
+        .avatar-upload-container {
+            width: 130px;
+            height: 130px;
+            border-radius: 50%;
+            border: 3px dashed rgba(212, 175, 55, 0.6);
+            margin-bottom: 25px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            overflow: hidden;
+            position: relative;
+            background-color: rgba(34, 34, 34, 0.8);
+            transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            box-shadow: 0 10px 25px rgba(0,0,0,0.6);
+        }
+        .avatar-upload-container:hover {
+            transform: scale(1.08) rotate(3deg);
+            border-color: #fff;
+            border-style: solid;
+            box-shadow: 0 15px 35px rgba(212, 175, 55, 0.4);
+        }
+        .avatar-upload-container::before {
+            content: '+ اختر افتار';
+            color: #D4AF37;
+            font-size: 16px;
+            font-weight: 900;
+            position: absolute;
+            transition: 0.3s;
+        }
+        .avatar-upload-container.has-image::before { display: none; }
+        .avatar-upload-container img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            display: none;
+            z-index: 2;
+            animation: fadeIn 0.5s ease;
+        }
+
+        input[type="text"] {
+            padding: 16px;
+            width: 80%;
+            max-width: 320px;
+            background: rgba(20, 20, 20, 0.8);
+            font-family: 'Cairo', sans-serif;
+            border: 2px solid rgba(212, 175, 55, 0.5);
+            color: #fff;
+            border-radius: 14px;
+            font-size: 18px;
+            font-weight: 800;
+            outline: none;
+            text-align: center;
+            transition: all 0.4s ease;
+            box-shadow: inset 0 4px 10px rgba(0,0,0,0.6);
+        }
+        input[type="text"]:focus {
+            transform: scale(1.03);
+            box-shadow: 0 0 20px rgba(212, 175, 55, 0.4), inset 0 2px 5px rgba(0,0,0,0.5);
+            border-color: #f3c22b;
+        }
+
+        .enter-btn {
+            padding: 16px 45px;
+            background: linear-gradient(145deg, #f3c22b, #b9931e);
+            border: none;
+            font-family: 'Cairo', sans-serif;
+            color: #111;
+            font-size: 20px;
+            font-weight: 900;
+            border-radius: 14px;
+            cursor: pointer;
+            box-shadow: 0 8px 20px rgba(0,0,0,0.5);
+            animation: slideUp 0.7s ease-out;
+        }
+        .enter-btn:hover {
+            transform: translateY(-5px) scale(1.02);
+            box-shadow: 0 12px 30px rgba(243, 194, 43, 0.6);
+            filter: brightness(1.15);
+        }
+        .enter-btn:active { transform: translateY(2px); }
+
+        .players-lobby {
+            width: 90%;
+            max-width: 800px;
+            min-height: 85px;
+            margin: 0 auto 25px;
+            padding: 20px;
+            background: rgba(0,0,0,0.5);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(212, 175, 55, 0.3);
+            border-radius: 18px;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 20px;
+            justify-content: center;
+            box-shadow: inset 0 0 20px rgba(0,0,0,0.8), 0 10px 40px rgba(0,0,0,0.4);
+            animation: slideUp 0.5s ease-out;
+        }
+        .player-card {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 8px;
+            position: relative;
+            animation: popIn 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+        .player-avatar {
+            width: 65px;
+            height: 65px;
+            border-radius: 50%;
+            border: 2px solid #D4AF37;
+            object-fit: cover;
+            box-shadow: 0 6px 15px rgba(0,0,0,0.6);
+            transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+        .player-card:hover .player-avatar {
+            transform: scale(1.15) rotate(5deg) translateY(-5px);
+            border-color: #fff;
+            box-shadow: 0 10px 20px rgba(212, 175, 55, 0.5);
+        }
+        .player-name-label {
+            font-size: 15px;
+            color: #fff;
+            font-weight: 900;
+            text-shadow: 0 2px 5px rgba(0,0,0,0.9);
+            background: rgba(0,0,0,0.6);
+            padding: 2px 8px;
+            border-radius: 6px;
+        }
+        .crown-icon {
+            position: absolute;
+            top: -22px;
+            font-size: 26px;
+            z-index: 10;
+            filter: drop-shadow(0px 4px 6px rgba(0,0,0,0.6));
+            animation: epicPulseGlow 2s infinite alternate;
+            border-radius: 50%;
+        }
+
+        .modes-container {
+            display: flex;
+            justify-content: center;
+            gap: 15px;
+            margin-bottom: 25px;
+            animation: fadeIn 0.6s ease;
+            flex-wrap: wrap;
+        }
+        .mode-btn {
+            background: rgba(20, 20, 20, 0.8);
+            border: 2px solid rgba(255,255,255,0.1);
+            color: #bbb;
+            padding: 12px 30px;
+            border-radius: 12px;
+            cursor: pointer;
+            font-weight: 900;
+            font-family: 'Cairo', sans-serif;
+            backdrop-filter: blur(5px);
+            box-shadow: 0 4px 10px rgba(0,0,0,0.3);
+            font-size: 16px;
+        }
+        .mode-btn:hover { background: #333; transform: translateY(-3px); color: #fff; }
+        .mode-btn.active {
+            background: linear-gradient(145deg, #D4AF37, #b9931e);
+            border-color: #fff;
+            color: #111;
+            box-shadow: 0 8px 25px rgba(212, 175, 55, 0.5);
+            transform: scale(1.08);
+        }
+
+        .teams-container {
+            display: flex;
+            justify-content: center;
+            gap: 25px;
+            flex-wrap: wrap;
+            animation: slideUp 0.7s ease-out;
+        }
+        .team {
+            display: flex;
+            justify-content: center;
+            gap: 12px;
+            flex-wrap: wrap;
+            padding: 25px;
+            border-radius: 20px;
+            background: rgba(0,0,0,0.5);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(255,255,255,0.05);
+            box-shadow: inset 0 0 20px rgba(0,0,0,0.5), 0 15px 40px rgba(0,0,0,0.4);
+            transition: all 0.4s ease;
+        }
+        .team:hover { box-shadow: inset 0 0 20px rgba(0,0,0,0.7), 0 20px 50px rgba(0,0,0,0.6); transform: translateY(-2px); }
+
+        .role-container {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            transition: 0.3s;
+        }
+        .role-title {
+            font-size: 17px;
+            color: #D4AF37;
+            margin-bottom: 12px;
+            font-weight: 900;
+            text-shadow: 0 3px 6px rgba(0,0,0,0.8);
+            letter-spacing: 1px;
+        }
+        .role-box {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            border-radius: 14px;
+            cursor: pointer;
+            font-weight: 900;
+            color: white;
+            border: 2px solid rgba(255,255,255,0.2);
+            transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            gap: 6px;
+            width: 100px;
+            height: 100px;
+            box-shadow: 0 6px 15px rgba(0,0,0,0.4), inset 0 0 10px rgba(0,0,0,0.3);
+            position: relative;
+            overflow: hidden;
+            background: rgba(30,30,30,0.8);
+        }
+        .role-box::before {
+            content: ''; position: absolute; top: 0; left: -100%; width: 50%; height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255,255,255,0.2), transparent);
+            transform: skewX(-20deg); transition: 0.5s; z-index: 1; pointer-events: none;
+        }
+        .role-box:hover::before { left: 150%; }
+        .role-box:hover {
+            transform: translateY(-6px) scale(1.08);
+            box-shadow: 0 12px 25px rgba(212, 175, 55, 0.5);
+            border-color: #D4AF37;
+        }
+        .role-box:active { transform: scale(0.95); }
+        .role-box img {
+            width: 50px;
+            height: 50px;
+            border-radius: 50%;
+            border: 2px solid #fff;
+            object-fit: cover;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.6);
+            animation: popIn 0.4s ease;
+            position: relative; z-index: 2;
+        }
+        .role-box span { position: relative; z-index: 2; text-shadow: 0 2px 4px rgba(0,0,0,0.9); font-size: 14px; }
+        .red-team .role-box { background: linear-gradient(135deg, rgba(211,47,47,0.8), rgba(160,0,0,0.9)); }
+        .blue-team .role-box { background: linear-gradient(135deg, rgba(2,136,209,0.8), rgba(1,87,155,0.9)); }
+
+        .leave-role-btn {
+            background: linear-gradient(145deg, #d32f2f, #9a0000);
+            color: white;
+            border: none;
+            padding: 12px 25px;
+            font-family: 'Cairo';
+            font-weight: 900;
+            border-radius: 12px;
+            cursor: pointer;
+            margin-bottom: 20px;
+            display: none;
+            box-shadow: 0 6px 15px rgba(211, 47, 47, 0.4);
+            font-size: 16px;
+        }
+        .leave-role-btn:hover {
+            transform: translateY(-4px) scale(1.02);
+            box-shadow: 0 10px 25px rgba(211, 47, 47, 0.6);
+            filter: brightness(1.1);
+        }
+
+        .random-teams-wrapper {
+            margin: 15px 0;
+            display: flex;
+            justify-content: center;
+            gap: 15px;
+            flex-wrap: wrap;
+        }
+
+        .custom-alert-overlay, .victory-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.7);
+            backdrop-filter: blur(12px);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 3000;
+            animation: fadeIn 0.4s ease-out;
+        }
+        .custom-alert-box {
+            background: linear-gradient(145deg, #222, #111);
+            border: 2px solid rgba(212, 175, 55, 0.8);
+            padding: 35px;
+            border-radius: 20px;
+            text-align: center;
+            box-shadow: 0 30px 60px rgba(0,0,0,0.9), 0 0 30px rgba(212, 175, 55, 0.15);
+            animation: popIn 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            max-width: 400px;
+            width: 90%;
+        }
+        .custom-alert-box p {
+            color: #fff;
+            font-size: 20px;
+            margin-bottom: 30px;
+            font-weight: 800;
+            line-height: 1.5;
+        }
+        .custom-alert-box button {
+            padding: 12px 35px;
+            background: linear-gradient(145deg, #D4AF37, #b9931e);
+            border: none;
+            color: #111;
+            font-family: 'Cairo';
+            font-weight: 900;
+            border-radius: 10px;
+            cursor: pointer;
+            box-shadow: 0 6px 15px rgba(0,0,0,0.4);
+            font-size: 18px;
+            transition: 0.3s;
+        }
+        .custom-alert-box button:hover {
+            transform: translateY(-3px) scale(1.05);
+            box-shadow: 0 10px 20px rgba(212, 175, 55, 0.5);
+        }
+
+        /* ================= شريط انتقال الأدوار (Epic Banner) ================= */
+        .turn-banner-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 9999;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            background: rgba(0,0,0,0.6);
+            backdrop-filter: blur(8px);
+            pointer-events: none;
+        }
+        .turn-banner {
+            width: 100%;
+            padding: 30px 20px;
+            box-sizing: border-box;
+            font-size: clamp(24px, 5vw, 40px);
+            font-weight: 900;
+            color: white;
+            text-align: center;
+            text-shadow: 0 5px 15px rgba(0,0,0,1), 0 0 20px rgba(255,255,255,0.3);
+            border-top: 5px solid #D4AF37;
+            border-bottom: 5px solid #D4AF37;
+            box-shadow: 0 20px 50px rgba(0,0,0,0.9);
+            transform: translateX(100vw);
+            position: relative;
+            overflow: hidden;
+        }
+        .turn-banner::before {
+            content: ''; position: absolute; top: 0; left: -100%; width: 50%; height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255,255,255,0.4), transparent);
+            transform: skewX(-30deg); animation: slideBannerLight 4s infinite;
+        }
+        @keyframes slideBannerLight { 0% { left: -100%; } 100% { left: 200%; } }
+        .banner-red { background: linear-gradient(90deg, rgba(60,0,0,0.95), rgba(220,30,30,0.95), rgba(60,0,0,0.95)); }
+        .banner-blue { background: linear-gradient(90deg, rgba(0,30,70,0.95), rgba(10,130,200,0.95), rgba(0,30,70,0.95)); }
+
+        .game-layout {
+            display: flex;
+            flex-direction: column;
+            flex-grow: 1;
+            justify-content: center;
+            max-width: 800px;
+            margin: 0 auto;
+            width: 100%;
+            gap: 15px;
+            position: relative;
+        }
+
+        .team-row {
+            display: flex;
+            justify-content: space-between;
+            gap: 12px;
+            width: 100%;
+        }
+
+        .team-box {
+            flex: 1;
+            border-radius: 16px;
+            padding: 8px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            border: 2px solid rgba(255,255,255,0.05);
+            position: relative;
+            box-shadow: 0 8px 20px rgba(0,0,0,0.5), inset 0 0 15px rgba(0,0,0,0.4);
+            overflow: hidden;
+            transition: all 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+        .red-box { background: linear-gradient(135deg, rgba(92, 16, 16, 0.95), rgba(42, 0, 0, 0.95)); backdrop-filter: blur(8px); }
+        .blue-box { background: linear-gradient(135deg, rgba(1, 59, 107, 0.95), rgba(0, 21, 43, 0.95)); backdrop-filter: blur(8px); }
+
+        .active-turn-box {
+            animation: epicPulseGlow 2s infinite alternate !important;
+            z-index: 2;
+        }
+
+        .box-title {
+            font-size: 12px;
+            color: #eed592;
+            margin-bottom: 4px;
+            font-weight: 900;
+            letter-spacing: 1px;
+            text-shadow: 0 2px 4px rgba(0,0,0,0.9);
+        }
+        .box-content {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            width: 100%;
+            flex-wrap: wrap;
+        }
+        .players-wrap {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+        .player-mini {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            transition: 0.3s;
+            animation: popIn 0.4s ease-out;
+        }
+        .player-mini:hover { transform: scale(1.15) translateY(-3px); }
+        .player-mini img {
+            width: 36px;
+            height: 36px;
+            border-radius: 10px;
+            border: 2px solid rgba(255,255,255,0.8);
+            object-fit: cover;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.6);
+        }
+        .player-mini span {
+            font-size: 11px;
+            color: white;
+            white-space: nowrap;
+            max-width: 55px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            margin-top: 4px;
+            font-weight: 800;
+            text-shadow: 0 1px 3px rgba(0,0,0,0.9);
+        }
+
+        .score-corner {
+            position: absolute;
+            bottom: 6px;
+            left: 6px;
+            background: rgba(0,0,0,0.8);
+            border: 1px solid rgba(212, 175, 55, 0.6);
+            padding: 3px 10px;
+            border-radius: 8px;
+            font-size: 15px;
+            color: #D4AF37;
+            font-weight: 900;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.6);
+            backdrop-filter: blur(4px);
+            transition: all 0.3s;
+        }
+
+        .small-timer {
+            position: absolute;
+            right: 6px;
+            top: 6px;
+            background: rgba(0,0,0,0.85);
+            border: 1px solid #40c4ff;
+            padding: 3px 10px;
+            border-radius: 8px;
+            font-size: 14px;
+            color: #40c4ff;
+            font-weight: 900;
+            letter-spacing: 1px;
+            visibility: hidden;
+            z-index: 5;
+            box-shadow: 0 0 10px rgba(64, 196, 255, 0.4);
+            transition: all 0.3s;
+        }
+
+        .cards-grid {
+            flex-grow: 0;
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            grid-template-rows: repeat(5, 1fr);
+            gap: 10px;
+            width: 100%;
+            height: 52vh;
+            margin: 10px 0;
+            background: rgba(0,0,0,0.4);
+            border-radius: 18px;
+            padding: 10px;
+            backdrop-filter: blur(8px);
+            border: 1px solid rgba(255,255,255,0.08);
+            box-shadow: inset 0 0 30px rgba(0,0,0,0.6), 0 10px 30px rgba(0,0,0,0.4);
+        }
+
+        .word-card {
+            border-radius: 12px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            font-weight: 900;
+            font-size: clamp(14px, 4vw, 22px);
+            cursor: pointer;
+            position: relative;
+            user-select: none;
+            transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            border: 2px solid;
+            border-bottom-width: 6px;
+            height: 100%;
+            width: 100%;
+            box-shadow: 0 8px 15px rgba(0,0,0,0.5), inset 0 2px 8px rgba(255,255,255,0.2);
+            overflow: hidden;
+            transform-origin: center center;
+            transform: scale(var(--card-scale));
+        }
+        .word-card:hover:not(.revealed) {
+            transform: translateY(-5px) scale(calc(var(--card-scale) * 1.03));
+            box-shadow: 0 15px 25px rgba(0,0,0,0.6), inset 0 2px 8px rgba(255,255,255,0.3);
+            z-index: 5;
+        }
+        .word-card:active:not(.revealed) {
+            transform: translateY(2px) scale(calc(var(--card-scale) * 0.98));
+            border-bottom-width: 2px;
+            box-shadow: 0 3px 6px rgba(0,0,0,0.5);
+        }
+        .word-card::before {
+            content: ''; position: absolute; top: 0; left: 0; width: 100%; height: 45%;
+            background: linear-gradient(to bottom, rgba(255,255,255,0.3) 0%, rgba(255,255,255,0) 100%);
+            pointer-events: none; z-index: 1; border-radius: 10px 10px 0 0;
+        }
+
+        .word-red { background: linear-gradient(145deg, #e53935, var(--red-dark)); border-color: #8b0000; }
+        .word-blue { background: linear-gradient(145deg, #039be5, var(--blue-dark)); border-color: #003c6c; }
+        .word-neutral { background: linear-gradient(145deg, #f5e6ce, var(--neutral-base)); border-color: #a8946e; }
+        .word-black { background: linear-gradient(145deg, #424242, var(--black-base)); border-color: #000; }
+        .word-card.hidden-color { background: linear-gradient(145deg, #f5e6ce, #e4d5b7); border-color: #c2b08a; }
+
+        .word-text-box {
+            background: transparent;
+            padding: 0;
+            z-index: 3;
+            transition: all 0.4s ease;
+            position: relative;
+        }
+
+        .word-neutral .word-text-box, .word-card.hidden-color .word-text-box {
+            color: #111; text-shadow: 1px 1px 2px rgba(255,255,255,0.7);
+        }
+        .word-red .word-text-box, .word-blue .word-text-box, .word-black .word-text-box {
+            color: white; text-shadow: 1px 1px 4px rgba(0,0,0,0.9);
+        }
+
+        /* ===== تأثير الأفتار الشفاف للمتوقع ===== */
+        .guesser-avatar-overlay {
+            position: absolute;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            object-fit: cover;
+            z-index: 2;
+            pointer-events: none;
+            mix-blend-mode: luminosity; /* دمج سينمائي مع لون الكرت */
+            border-radius: inherit;
+        }
+
+        .word-card.revealed {
+            animation: cardRevealEpic 0.8s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+            border-bottom-width: 2px;
+            cursor: default;
+        }
+        .word-card.revealed .word-text-box { transform: scale(1.15); }
+        .word-card.revealed .guesser-avatar-overlay {
+            animation: fadeInOverlay 1s ease forwards;
+        }
+
+        .cards-grid.writer-mode .word-card { cursor: default; }
+        .cards-grid.writer-mode .word-card:hover { transform: none; box-shadow: 0 8px 15px rgba(0,0,0,0.5), inset 0 2px 8px rgba(255,255,255,0.2); z-index: auto; }
+        .cards-grid.writer-mode .word-card:active:not(.revealed) { transform: none; border-bottom-width: 6px; }
+
+        .confirm-btn {
+            position: absolute;
+            top: 5px;
+            right: 5px;
+            width: 30px;
+            height: 30px;
+            background: #fbc02d url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="black"><path d="M9 11.24V7.5a2.5 2.5 0 0 1 5 0v3.74c1.21-.81 2-2.18 2-3.74a4.5 4.5 0 0 0-9 0c0 1.56.79 2.93 2 3.74zm9.84 4.63l-4.54-2.26A1.99 1.99 0 0 0 13.4 13h-2.3v-5.5c0-.83-.67-1.5-1.5-1.5s-1.5.67-1.5 1.5v10.74l-3.2-1.07c-.45-.15-.95.06-1.18.47l-.99 1.7 6.46 6.47c.5.5 1.18.79 1.89.79H16.5c1.1 0 2-.9 2-2v-4.5c0-.98-.67-1.8-1.58-1.95l1.92-1.93z"/></svg>') no-repeat center center;
+            background-size: 18px;
+            border: 2px solid #fff;
+            border-radius: 50%;
+            cursor: pointer;
+            display: none;
+            z-index: 10;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.6);
+            transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            animation: epicPulseGlow 1.5s infinite alternate;
+        }
+        .confirm-btn:hover { transform: scale(1.3) rotate(15deg); box-shadow: 0 8px 15px rgba(0,0,0,0.8); animation: none; background-color: #fff; }
+        .confirm-btn:active { transform: scale(0.9); }
+
+        .doubt-names {
+            position: absolute;
+            bottom: 4px;
+            left: 0;
+            width: 100%;
+            font-size: 11px;
+            color: #00ff00;
+            font-weight: 900;
+            z-index: 4;
+            pointer-events: none;
+            display: flex;
+            justify-content: center;
+            flex-wrap: wrap;
+            text-shadow: 0px 2px 5px rgba(0,0,0,1);
+            animation: fadeIn 0.3s ease;
+        }
+
+        .clue-input-area {
+            display: none;
+            gap: 10px;
+            align-items: center;
+            justify-content: space-between;
+            background: rgba(0,0,0,0.7);
+            backdrop-filter: blur(12px);
+            padding: 10px;
+            border-radius: 16px;
+            width: 100%;
+            border: 1px solid rgba(255,255,255,0.1);
+            box-shadow: 0 10px 30px rgba(0,0,0,0.6), inset 0 0 15px rgba(0,0,0,0.4);
+            animation: slideUp 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+        .clue-input-area input {
+            flex-grow: 1;
+            padding: 14px;
+            border-radius: 12px;
+            border: 2px solid rgba(255,255,255,0.1);
+            font-size: 16px;
+            font-family: 'Cairo';
+            font-weight: 900;
+            background: rgba(20, 20, 20, 0.9);
+            color: white;
+            outline: none;
+            transition: all 0.3s;
+            box-shadow: inset 0 3px 8px rgba(0,0,0,0.6);
+        }
+        .clue-input-area input:focus {
+            border-color: #D4AF37;
+            box-shadow: 0 0 15px rgba(212, 175, 55, 0.4), inset 0 3px 8px rgba(0,0,0,0.6);
+        }
+
+        .num-selector-btn, .submit-clue-btn {
+            border: none;
+            border-radius: 12px;
+            font-weight: 900;
+            font-family: 'Cairo';
+            cursor: pointer;
+            height: 52px;
+            box-shadow: 0 5px 0 rgba(0,0,0,0.5);
+            transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .num-selector-btn {
+            background: linear-gradient(145deg, #fff, #ccc);
+            color: #111; width: 55px; font-size: 24px;
+        }
+        .submit-clue-btn {
+            background: linear-gradient(145deg, #32cd32, #1b5e20);
+            color: white; width: 85px; font-size: 18px;
+        }
+        .num-selector-btn:hover, .submit-clue-btn:hover {
+            transform: translateY(-3px); filter: brightness(1.15); box-shadow: 0 8px 10px rgba(0,0,0,0.4);
+        }
+        .num-selector-btn:active, .submit-clue-btn:active {
+            transform: translateY(5px); box-shadow: 0 0px 0 rgba(0,0,0,0.5);
+        }
+
+        .guesser-clue-area {
+            display: none;
+            justify-content: center;
+            gap: 15px;
+            align-items: center;
+            width: 100%;
+            padding: 10px 0;
+            animation: fadeIn 0.6s ease-out;
+        }
+        .display-clue-box, .display-num-box {
+            background: rgba(2, 136, 209, 0.15);
+            backdrop-filter: blur(8px);
+            border: 2px solid #0288d1;
+            border-radius: 12px;
+            padding: 10px 25px;
+            color: white;
+            font-weight: 900;
+            font-size: 20px;
+            box-shadow: 0 6px 15px rgba(2, 136, 209, 0.3);
+            text-shadow: 0 2px 5px rgba(0,0,0,0.8);
+        }
+
+        .end-turn-btn {
+            background: rgba(251, 192, 45, 0.15);
+            backdrop-filter: blur(8px);
+            border: 2px solid #fbc02d;
+            color: #fbc02d;
+            border-radius: 12px;
+            padding: 10px 30px;
+            font-weight: 900;
+            font-size: 18px;
+            cursor: pointer;
+            font-family: 'Cairo';
+            transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            box-shadow: 0 6px 15px rgba(251, 192, 45, 0.3);
+        }
+        .end-turn-btn:hover {
+            background: #fbc02d; color: #111; transform: translateY(-4px) scale(1.05);
+            box-shadow: 0 10px 25px rgba(251, 192, 45, 0.5);
+        }
+        .end-turn-btn:active { transform: translateY(1px); }
+
+        .numbers-popup {
+            display: none;
+            position: absolute;
+            bottom: 95px;
+            right: 10px;
+            background: rgba(30, 30, 30, 0.95);
+            backdrop-filter: blur(15px);
+            border: 2px solid rgba(212, 175, 55, 0.6);
+            padding: 15px;
+            border-radius: 18px;
+            grid-template-columns: repeat(5, 1fr);
+            gap: 12px;
+            z-index: 100;
+            box-shadow: 0 20px 50px rgba(0,0,0,0.9);
+            animation: popIn 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+        .num-option {
+            background: rgba(60, 60, 60, 0.9);
+            color: white;
+            padding: 15px;
+            font-size: 20px;
+            font-weight: 900;
+            cursor: pointer;
+            border-radius: 10px;
+            text-align: center;
+            border-bottom: 4px solid #111;
+            transition: all 0.2s cubic-bezier(0.25, 0.8, 0.25, 1);
+        }
+        .num-option:hover {
+            background: linear-gradient(145deg, #D4AF37, #b9931e);
+            color: #111; transform: translateY(-3px); border-bottom-color: #8b7322;
+            box-shadow: 0 5px 15px rgba(212,175,55,0.4);
+        }
+        .num-option:active { transform: translateY(4px); border-bottom-width: 0; }
+
+        .mini-fullscreen-btn {
+            position: absolute; top: 12px; right: 12px; z-index: 50; padding: 6px 12px; font-size: 14px; border-radius: 8px;
+        }
+        .game-settings-btn {
+            position: absolute; top: 12px; left: 12px; z-index: 50; font-size: 26px; background: transparent; border: none;
+            color: #D4AF37; cursor: pointer; transition: 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275); text-shadow: 0 2px 5px rgba(0,0,0,0.6);
+        }
+        .game-settings-btn:hover { transform: rotate(45deg) scale(1.15); }
+
+        .victory-message {
+            font-size: 40px;
+            font-weight: 900;
+            color: white;
+            text-align: center;
+            text-shadow: 0 10px 25px rgba(0,0,0,1), 0 0 35px rgba(255,255,255,0.4);
+            padding: 40px;
+            background: rgba(0,0,0,0.6);
+            backdrop-filter: blur(15px);
+            border-radius: 25px;
+            border: 3px solid rgba(255,255,255,0.2);
+            animation: popIn 0.8s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+            line-height: 1.6;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.8);
+        }
+    </style>
+</head>
+<body>
+
+    <div class="settings-overlay" id="settingsOverlay">
+        <div class="settings-box">
+            <h3>⚙️ الإعدادات</h3>
+            <div class="settings-slider-group">
+                <label>حجم الواجهة <span class="value-display" id="scaleDisplay">100%</span></label>
+                <input type="range" id="uiScaleSlider" min="60" max="140" value="100" step="1">
+            </div>
+            <div class="settings-actions">
+                <button class="save-scale-btn" onclick="saveScale()">💾 تثبيت</button>
+                <button class="surrender-in-settings" id="surrenderSettingsBtn" style="display:none;" onclick="surrenderGame()">انسحاب</button>
+                <button class="close-settings" onclick="closeSettings()">إغلاق</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="custom-alert-overlay" id="customAlert">
+        <div class="custom-alert-box">
+            <p id="customAlertText">رسالة الخطأ هنا</p>
+            <button onclick="closeAlert()">حسناً</button>
+        </div>
+    </div>
+
+    <div class="victory-overlay" id="victoryOverlay">
+        <div class="victory-message" id="victoryText"></div>
+    </div>
+
+    <div id="turnBannerOverlay" class="turn-banner-overlay">
+        <div class="turn-banner" id="turnBannerText"></div>
+    </div>
+
+    <div id="nameScreen">
+        <div class="top-controls">
+            <button class="icon-btn" onclick="toggleFullScreen()">⛶ ملء الشاشة</button>
+        </div>
+        <h2 style="text-shadow: 0 4px 10px rgba(0,0,0,0.8); font-size: 28px;">أهلاً بك، أدخل بياناتك للبدء</h2>
+        <div class="input-group">
+            <div class="avatar-upload-container" id="avatarContainer" onclick="document.getElementById('playerAvatar').click()">
+                <img id="avatarPreviewImg" src="" alt="افتار">
+            </div>
+            <input type="file" id="playerAvatar" accept="image/*" style="display: none;" onchange="previewAvatar(event)">
+            <input type="text" id="playerName" placeholder="اكتب اسمك هنا...">
+        </div>
+        <button class="enter-btn" onclick="enterLobby()">دخول اللوبي</button>
+    </div>
+
+    <div id="rolesScreen">
+        <div class="top-controls">
+            <span id="countdownText">3</span>
+            <button class="settings-btn" onclick="openSettings(false)" title="الإعدادات">⚙️</button>
+            <button class="icon-btn" onclick="toggleFullScreen()">⛶ ملء الشاشة</button>
+        </div>
+
+        <h3 style="color: #32CD32; margin-bottom: 15px; font-size: 24px; text-shadow: 0 2px 6px rgba(0,0,0,0.8);">المتواجدين</h3>
+        <div class="players-lobby" id="playersLobby"></div>
+
+        <div class="random-teams-wrapper">
+            <button class="leave-role-btn" id="leaveBtn" onclick="leaveRole()">التخلي عن المنصب</button>
+            <button class="random-teams-btn" id="randomTeamsBtn" onclick="randomizeTeams()" style="display:none;">تيمات عشوائيه</button>
+        </div>
+
+        <h2 style="text-shadow: 0 3px 8px rgba(0,0,0,0.6); margin-top: 5px;">اختر فريقك ودورك</h2>
+
+        <div class="modes-container">
+            <button class="mode-btn active" id="btn-2v2" onclick="changeMode('2v2')">2v2</button>
+            <button class="mode-btn" id="btn-3v3" onclick="changeMode('3v3')">3v3</button>
+            <button class="mode-btn" id="btn-4v4" onclick="changeMode('4v4')">4v4</button>
+        </div>
+
+        <div class="teams-container">
+            <div id="redTeamContainer" class="team red-team mode-2v2"></div>
+            <div id="blueTeamContainer" class="team blue-team mode-2v2"></div>
+        </div>
+    </div>
+
+    <div id="gameScreen">
+        <button class="icon-btn mini-fullscreen-btn" onclick="toggleFullScreen()">⛶</button>
+        <button class="game-settings-btn" onclick="openSettings(true)" title="الإعدادات">⚙️</button>
+
+        <div class="game-layout">
+
+            <div class="team-row">
+                <div class="team-box red-box" id="redGuesserBox">
+                    <div class="box-title">المتوقعين</div>
+                    <div class="box-content">
+                        <div class="players-wrap" id="redGuessersContent"></div>
+                    </div>
+                    <div class="score-corner" id="redScore">9</div>
+                    <div class="small-timer" id="redGuesserTimer">01:00</div>
+                </div>
+                <div class="team-box red-box" id="redWriterBox">
+                    <div class="box-title">الكتابين</div>
+                    <div class="box-content" id="redWritersContent"></div>
+                    <div class="small-timer" id="redWriterTimer">01:00</div>
+                </div>
+            </div>
+
+            <div class="cards-grid" id="cardsGrid"></div>
+
+            <div class="clue-input-area" id="writerInputArea">
+                <button class="num-selector-btn" id="numSelectorBtn" onclick="toggleNumberPopup()">-</button>
+                <input type="text" id="clueWord" placeholder="اكتب التلميح..." autocomplete="off">
+                <button class="submit-clue-btn" onclick="submitClue()">تم</button>
+
+                <div class="numbers-popup" id="numbersPopup">
+                    <div class="num-option" onclick="selectNumber('1')">1</div>
+                    <div class="num-option" onclick="selectNumber('2')">2</div>
+                    <div class="num-option" onclick="selectNumber('3')">3</div>
+                    <div class="num-option" onclick="selectNumber('4')">4</div>
+                    <div class="num-option" onclick="selectNumber('5')">5</div>
+                    <div class="num-option" onclick="selectNumber('6')">6</div>
+                    <div class="num-option" onclick="selectNumber('7')">7</div>
+                    <div class="num-option" onclick="selectNumber('8')">8</div>
+                    <div class="num-option" onclick="selectNumber('9')">9</div>
+                    <div class="num-option" onclick="selectNumber('10')">10</div>
+                </div>
+            </div>
+
+            <div class="guesser-clue-area" id="guesserClueArea">
+                <div class="display-clue-box" id="displayClueWord">تلميح</div>
+                <div class="display-num-box" id="displayClueNum">3</div>
+                <button class="end-turn-btn" onclick="endGuesserTurnManual()">إنهاء</button>
+            </div>
+
+            <div class="team-row">
+                <div class="team-box blue-box" id="blueWriterBox">
+                    <div class="box-title">الكتابين</div>
+                    <div class="box-content" id="blueWritersContent"></div>
+                    <div class="small-timer" id="blueWriterTimer">01:00</div>
+                </div>
+                <div class="team-box blue-box" id="blueGuesserBox">
+                    <div class="box-title">المتوقعين</div>
+                    <div class="box-content">
+                        <div class="players-wrap" id="blueGuessersContent"></div>
+                    </div>
+                    <div class="score-corner" id="blueScore">8</div>
+                    <div class="small-timer" id="blueGuesserTimer">01:00</div>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <script>
+        // ============================================================
+        //  FIREBASE - التهيئة
+        // ============================================================
+        const firebaseConfig = {
+            apiKey: "AIzaSyCEkgPjbZlW9Jhc9XKi0cN2wY_ZFrAqLOA",
+            authDomain: "code-names-c41b2.firebaseapp.com",
+            databaseURL: "https://code-names-c41b2-default-rtdb.europe-west1.firebasedatabase.app",
+            projectId: "code-names-c41b2",
+            storageBucket: "code-names-c41b2.firebasestorage.app",
+            messagingSenderId: "579862744656",
+            appId: "1:579862744656:web:64630fcf3ab5c63cd2cb55"
+        };
+
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.database();
+
+        // ============================================================
+        //  مراجع Firebase الرئيسية
+        // ============================================================
+        const GAME_REF = db.ref('/game');
+        const PLAYERS_REF = db.ref('/game/players');
+        const ROLES_REF = db.ref('/game/roles');
+        const BOARD_REF = db.ref('/game/board');
+        const STATE_REF = db.ref('/game/state');
+        const CLUE_REF = db.ref('/game/clue');
+        const TIMER_REF = db.ref('/game/timer');
+        const WINNER_REF = db.ref('/game/winner');
+        const COUNTDOWN_REF = db.ref('/game/countdown');
+
+        // ============================================================
+        //  المتغيرات العامة
+        // ============================================================
+        let currentPlayer = { name: "", avatar: "", currentRoleId: null, isOwner: false };
+        let gameState = { players: {}, roles: {} };
+        let currentMode = '2v2';
+        let countdownInterval;
+        let turnTimerInterval;
+        let timeLeft = 60;
+        let timerIntervalRunning = false;
+
+        let actualBoardColors = [];
+        let redWordsLeft = 9;
+        let blueWordsLeft = 8;
+        let currentTurn = '';
+        let previousTurn = null; // متغير جديد للبانر المشترك
+        let activeClue = { word: "", num: "-" };
+
+        let myPlayerId = null;
+        let gameStartedFlag = false;
+        let victoryShown = false;
+        let timeoutProcessing = false;
+        let gameCancelled = false;
+
+        const gameModes = {
+            '2v2': { writers: 1, guessers: 1, total: 4 },
+            '3v3': { writers: 1, guessers: 2, total: 6 },
+            '4v4': { writers: 2, guessers: 2, total: 8 }
+        };
+
+        // ============================================================
+        //  القائمة للكلمات (اكثر من 1000)
+        // ============================================================
+        const massiveWordsPool = [
+            "كرسي", "طاولة", "سرير", "خزانة", "مرآة", "سجادة", "ستارة", "مصباح", "مروحة", "مكيف",
+            "ثلاجة", "غسالة", "فرن", "مكنسة", "طبق", "كأس", "ملعقة", "شوكة", "سكين", "قدر",
+            "مقلاة", "إبريق", "صحن", "زجاجة", "علبة", "كرتون", "كيس", "حقيبة", "شنطة", "محفظة",
+            "ساعة", "نظارة", "خاتم", "عقد", "سوار", "حذاء", "جورب", "قميص", "بنطلون", "ثوب",
+            "شماغ", "عقال", "فستان", "عباية", "حزام", "قبعة", "طاقية", "عمامة", "وشاح", "منديل",
+            "بساط", "لحاف", "مخدة", "شرشف", "غطاء", "وسادة", "دولاب", "رف", "درج", "مفتاح",
+            "قفل", "سلسلة", "حبل", "خيط", "إبرة", "مسمار", "مطرقة", "منشار", "مفك", "برغي",
+            "صمولة", "مسطرة", "قلم", "دفتر", "كتاب", "مجلد", "ورق", "مقص", "صمغ", "شريط",
+            "دباسة", "مشبك", "ممحاة", "براية", "لوح", "سبورة", "طباشير", "فرشاة", "دهان", "بكرة",
+            "زر", "سحاب", "كاميرا", "عدسة", "فلتر", "حامل", "طارة", "قرص", "أسطوانة", "مظروف",
+            "طابع", "حزمة", "علاقة", "شباك", "باب", "نافذة", "سلم", "مصعد", "جسر", "نفق",
+            "طريق", "زقاق", "شارع", "ميدان", "حديقة", "ملعب", "سور", "سياج", "عمود", "جدار",
+            "سقف", "أرضية", "رصيف", "منصة", "مدرج", "أريكة", "كنبة", "صوفا", "مسند", "منضدة",
+            "رفوف", "صندوق", "وعاء", "إناء", "قدح", "كوب", "فنجان", "صحفة", "قصعة", "سلطانية",
+            "مبخرة", "بخور", "عود", "نار", "جمر", "رماد", "دخان", "لهب", "شرارة", "وقود",
+            "زيت", "بنزين", "ديزل", "غاز", "كهرباء", "بطارية", "مولد", "محرك", "عجلة", "إطار",
+            "زجاج", "مركب", "سفينة", "قارب", "غواصة", "طيارة", "مروحية", "صاروخ", "قمر", "نجم",
+            "كوكب", "مجرة", "نيزك", "مذنب", "شمس", "ظل", "ضوء", "لون", "طيف", "شعاع",
+            "موجة", "تردد", "صوت", "رنين", "أزيز", "همس", "لحن", "نغم", "إيقاع", "موسيقى",
+            "عود", "قانون", "كمان", "ناي", "ربابة", "طبلة", "دف", "مزمار", "أرغن", "بيانو",
+            "جيتار", "بوق", "ترومبيت", "آلة", "جهاز", "أداة", "مكنة", "روبوت", "برمجية", "تطبيق",
+            "برنامج", "شيفرة", "بيانات", "ملف", "مجلد", "مستند", "صورة", "فيديو", "مقطع", "بث",
+            "إرسال", "استقبال", "هاتف", "جوال", "حاسوب", "شاشة", "لوحة", "مفاتيح", "فأرة", "طابعة",
+            "ماسح", "ناسخ", "فاكس", "مودم", "راوتر", "كابل", "شبكة", "خادم", "موقع", "صفحة",
+            "متصفح", "بحث", "رابط", "رمز", "رقم", "حرف", "كلمة", "جملة", "فقرة", "فصل",
+            "جزء", "كمية", "عدد", "وزن", "حجم", "مسافة", "سرعة", "قوة", "ضغط", "حرارة",
+            "برودة", "رطوبة", "جفاف", "ريح", "عاصفة", "إعصار", "زلزال", "بركان", "فيضان", "خصوبة",
+            "جديب", "مطر", "ثلج", "برد", "ضباب", "غيوم", "سحاب", "غبار", "تراب", "طين",
+            "صلصال", "رمل", "حصى", "صخر", "جلمود", "مرمر", "جرانيت", "رخام", "حجر", "فلز",
+            "ذهب", "فضة", "نحاس", "حديد", "ألمنيوم", "رصاص", "زئبق", "ملح", "كبريت", "فحم",
+            "نفط", "طاقة", "شمسية", "مائية", "حرارية", "نووية", "ذرية", "جزيئية", "ذرة", "إلكترون",
+            "بروتون", "نيوترون", "مادة", "عينة", "محلول", "خليط", "مركب", "عنصر", "نظير", "كتلة",
+            "كثافة", "صلابة", "مرونة", "لزوجة", "سطح", "حجم", "شكل", "حافة", "زاوية", "مستوي",
+            "منحنى", "دائرة", "مثلث", "مربع", "مستطيل", "بيضاوي", "مخروط", "أسطوانة", "كرة", "مكعب",
+            "هرم", "موشور", "ثمني", "سداسي", "خماسي", "رباعي", "ثلاثي", "ثنائي", "أحادي", "صفر",
+            "واحد", "اثنان", "ثلاثة", "أربعة", "خمسة", "ستة", "سبعة", "ثمانية", "تسعة", "عشرة",
+            "مئة", "ألف", "مليون", "مليار", "ترليون", "وقت", "لحظة", "ثانية", "دقيقة", "ساعة",
+            "يوم", "أسبوع", "شهر", "سنة", "قرن", "حقبة", "عصر", "أزل", "أبد", "حاضر",
+            "ماض", "مستقبل", "أول", "آخر", "قبل", "بعد", "فوق", "تحت", "يمين", "يسار",
+            "أمام", "خلف", "داخل", "خارج", "قريب", "بعيد",
+            "خبز", "أرز", "لحم", "دجاج", "سمك", "بيض", "حليب", "لبن", "زبادي", "جبنة",
+            "زبدة", "قشطة", "عسل", "مربى", "زيتون", "زيت", "خل", "عصير", "ماء", "شاي",
+            "قهوة", "نسكافيه", "كاكاو", "بوظة", "كيكة", "حلوة", "معمول", "كنافة", "بقلاوة", "قطايف",
+            "تمر", "تين", "عنب", "موز", "تفاح", "برتقال", "ليمون", "أناناس", "رمان", "فراولة",
+            "بطيخ", "شمام", "خوخ", "مشمش", "كرز", "توت", "مانجو", "فاكهة", "خضار", "خيار",
+            "طماطم", "جزر", "بصل", "ثوم", "فلفل", "باذنجان", "كوسا", "قرع", "بطاطس", "بطاطا",
+            "ذرة", "فاصولياء", "بازلاء", "عدس", "حمص", "فول", "قمح", "شعير", "شوفان", "حنطة",
+            "طحين", "دقيق", "سكر", "ملح", "فلفل", "كمون", "كزبرة", "كركم", "زنجبيل", "قرفة",
+            "هيل", "زعفران", "ملوخية", "سبانخ", "خس", "ملفوف", "بروكلي", "زهرة", "كرفس", "بقدونس",
+            "نعناع", "ريحان", "إكليل", "صبار", "أزهار", "ورد", "ياسمين", "فل", "نخلة", "شجرة",
+            "ورقة", "جذر", "ساق", "زهرة", "ثمرة", "بذرة", "غصن", "فرع", "لحاء", "خشب",
+            "غابة", "بستان", "مزرعة", "صحراء", "بحر", "نهر", "وادي", "جبل", "هضبة", "سهل",
+            "جزيرة", "شاطئ", "ميناء", "رصيف", "منارة", "مصب", "جدول", "ينبوع", "عين",
+            "أسد", "نمر", "فهد", "ذئب", "ثعلب", "ضبع", "كلب", "قط", "فأر", "أرنب",
+            "حصان", "فرس", "حمار", "بغل", "جمل", "فيل", "زرافة", "وحيد القرن", "فرس النهر", "تمساح",
+            "ثعبان", "سحلية", "سلحفاة", "غزال", "بقرة", "جاموس", "ثور", "غنم", "ماعز", "خروف",
+            "نعجة", "عنزة", "ظبي", "دب", "خنزير", "قنفذ", "سنجاب", "نسناس", "قرد", "غوريلا",
+            "شمبانزي", "نسر", "صقر", "باز", "عقاب", "بومة", "غراب", "عصفور", "حمامة", "بلبل",
+            "طاووس", "نقار", "بطة", "وزة", "دجاجة", "ديك", "فروج", "حجل", "سمان", "نعامة",
+            "ببغاء", "رخ", "هدهد", "شحرور", "سمنة", "قبرة", "زرزور", "بلشون", "لقلق", "طائر",
+            "خفاش", "حوت", "دلفين", "قرش", "سمكة", "أخطبوط", "حبار", "قنديل", "سلطعون", "كركند",
+            "سرطان", "محارة", "لؤلؤة", "مرجان", "ضفدع", "علجوم", "سلمندر", "نملة", "نحلة", "دبور",
+            "فراشة", "عثة", "يرقة", "شرنقة", "خنفساء", "دعسوقة", "ذبابة", "بعوضة", "ناموسة", "برغوث",
+            "قملة", "حلم", "جدجد", "صرصور", "حشرة", "عنكبوت", "عقرب", "رتيلاء", "أفعى", "كوبرا",
+            "مسجد", "كنيسة", "معبد", "مدرسة", "جامعة", "كلية", "معهد", "مستشفى", "عيادة", "مركز",
+            "شرطة", "دفاع", "جيش", "وزارة", "بلدية", "محكمة", "سجن", "مطعم", "مقهى", "فندق",
+            "نزل", "شقة", "فيلا", "قصر", "قلعة", "برج", "مطار", "محطة", "بنك", "صرافة",
+            "سوق", "مجمع", "متجر", "مخبز", "صيدلية", "عطارة", "مكتبة", "متحف", "معرض", "مسرح",
+            "سينما", "استاد", "مضمار", "حلبة", "بركة", "حمام", "ناد", "منتجع", "مخيم", "كوخ",
+            "خيمة", "حظيرة", "إسطبل", "معمل", "مختبر", "مصنع", "ورشة", "محجر", "منجم", "رصيف",
+            "بناء", "هيكل", "أساس", "عمود", "جسر", "سد", "قناة", "خندق", "نفق", "ممر",
+            "طريق", "شارع", "مربع", "دوار", "تقاطع", "إشارة", "رادار", "منزل", "دكان", "محل",
+            "بسطة", "كشك", "عربة", "حافلة", "شاحنة", "سيارة", "دراجة", "ناطحة", "صومعة", "مخزن",
+            "مستودع", "عنبر",
+            "رأس", "جبهة", "حاجب", "عين", "أنف", "فم", "شفة", "سن", "لثة", "لسان",
+            "حنك", "أذن", "خد", "ذقن", "عنق", "كتف", "ظهر", "صدر", "بطن", "خاصرة",
+            "حوض", "رجل", "قدم", "كعب", "ساق", "فخذ", "ركبة", "كاحل", "ذراع", "كوع",
+            "معصم", "كف", "إصبع", "ظفر", "عظم", "جمجمة", "فقرات", "ضلع", "ورك", "عضلة",
+            "عصب", "وريد", "شريان", "دم", "قلب", "رئة", "كبد", "كلية", "معدة", "أمعاء",
+            "مثانة", "جلد", "شعر", "لحية", "شارب", "رموش", "ناصية", "مرفق", "رسغ", "أنملة",
+            "راحة", "بنان", "غشاء", "جنين", "طفل", "رضيع", "مراهق", "شاب", "رجل", "عجوز",
+            "شيخ", "سيدة", "فتاة", "طفلة", "امرأة", "عروس", "أم", "أب", "ابنة", "أخ",
+            "أخت", "عم", "خال", "جد",
+            "حب", "كره", "خوف", "شجاعة", "جبن", "غضب", "سعادة", "فرح", "حزن", "ألم",
+            "صبر", "عناد", "إصرار", "نجاح", "فشل", "أمل", "يأس", "إيمان", "كفر", "إخلاص",
+            "خيانة", "صديق", "عدو", "جار", "قريب", "بعيد", "جمال", "قبح", "نضارة", "ذبول",
+            "حياة", "موت", "روح", "جسد", "عقل", "فكر", "رأي", "فكرة", "خيال", "حقيقة",
+            "وهم", "سر", "علن", "ليل", "نهار", "صباح", "مساء", "ظلام", "ضوء", "هدوء",
+            "ضجيج", "صمت", "كلام", "لغة", "لهجة", "حرف", "كلمة", "معنى", "مفهوم", "مبدأ",
+            "قاعدة", "قانون", "نظام", "ترتيب", "فوضى", "ثورة", "سلام", "حرب", "نصر", "هزيمة",
+            "غزو", "تحرير", "استقلال", "وحدة", "فرقة", "محبة", "بغض", "عدل", "ظلم", "حق",
+            "باطل", "صدق", "كذب", "أمانة", "خيانة", "شرف", "عار", "كرامة", "ذل", "غنى",
+            "فقر", "جود", "بخل", "عطاء", "منع", "قوة", "ضعف", "صحة", "مرض", "شفاء",
+            "دواء", "عافية", "بلاء", "نعمة", "نقمة", "خير", "شر", "نفع", "ضر", "مال",
+            "علم", "جهل", "ثقافة", "حضارة", "تقدم", "تخلف", "ابتكار", "تقليد", "أصالة", "معاصرة",
+            "فلسفة", "منطق", "رياضيات", "فيزياء", "كيمياء", "أحياء", "تاريخ", "جغرافيا", "سياسة", "اقتصاد",
+            "إدارة", "تجارة", "صناعة", "زراعة", "طب", "هندسة", "فن", "أدب", "شعر", "نثر",
+            "قصة", "رواية", "مسرحية", "فيلم", "أغنية", "موسيقى", "رسم", "نحت", "عمارة", "تصميم",
+            "إبداع", "مهارة", "موهبة", "عبقرية", "ذكاء", "دهاء", "بساطة", "تعقيد", "وضوح", "غموض",
+            "سهولة", "صعوبة", "رغبة", "إرادة", "هدف", "غاية", "وسيلة", "نتيجة", "سبب", "مسبب",
+            "تأثير", "فعالية", "قيمة", "ثمن", "سعر", "عملة", "ذهب", "فضة", "نحاس", "حدادة",
+            "نجارة", "سباكة", "كهرباء", "ميكانيكا", "طيران", "ملاحة", "استكشاف", "مغامرة", "خطر", "أمن",
+            "استقرار", "تنمية", "ازدهار", "رخاء", "ضيق", "سعة"
+        ];
+
+        // ============================================================
+        //  دوال مساعدة عامة
+        // ============================================================
+        function showAlert(message) {
+            document.getElementById('customAlertText').innerText = message;
+            document.getElementById('customAlert').style.display = 'flex';
+        }
+
+        function closeAlert() {
+            document.getElementById('customAlert').style.display = 'none';
+        }
+
+        function toggleFullScreen() {
+            if (!document.fullscreenElement) {
+                document.documentElement.requestFullscreen().catch(err => console.log(err));
+            } else {
+                if (document.exitFullscreen) document.exitFullscreen();
+            }
+        }
+
+        function getPlayerObj(name) {
+            if (!name) return { name: 'غير معروف', avatar: '' };
+            for (const pid in gameState.players) {
+                if (gameState.players[pid].name === name) {
+                    return gameState.players[pid];
+                }
+            }
+            return { name: name, avatar: '' };
+        }
+
+        function getPlayerName(pid) {
+            if (gameState.players[pid]) return gameState.players[pid].name;
+            return 'غير معروف';
+        }
+
+        function getPlayerAvatar(pid) {
+            if (gameState.players[pid]) return gameState.players[pid].avatar;
+            return '';
+        }
+
+        // ============================================================
+        //  إعادة تعيين البيانات (مسح كل شيء) مع إعادة تحميل
+        // ============================================================
+        function resetGame() {
+            GAME_REF.remove().then(() => {
+                location.reload();
+            }).catch(err => console.error('خطأ في مسح البيانات:', err));
+        }
+
+        function cancelGame(reason) {
+            if (gameCancelled) return;
+            gameCancelled = true;
+            clearInterval(turnTimerInterval);
+            timerIntervalRunning = false;
+            clearInterval(countdownInterval);
+            showAlert(reason);
+            setTimeout(() => { resetGame(); }, 1500);
+        }
+
+        function checkPlayersIntegrity() {
+            STATE_REF.child('gameStarted').once('value', (snap) => {
+                if (!snap.val() || gameCancelled) return;
+                const required = gameModes[currentMode].total;
+                const currentPlayersCount = Object.keys(gameState.players).length;
+
+                if (currentPlayersCount < required) {
+                    cancelGame('تم إلغاء اللعبة بسبب انسحاب أحد اللاعبين');
+                    return;
+                }
+
+                for (const roleId in gameState.roles) {
+                    const playerId = gameState.roles[roleId];
+                    if (playerId && !gameState.players[playerId]) {
+                        cancelGame('تم إلغاء اللعبة بسبب انسحاب أحد اللاعبين');
+                        return;
+                    }
+                }
+            });
+        }
+
+        // ============================================================
+        //  حفظ واسترجاع حجم الواجهة
+        // ============================================================
+        function saveScale() {
+            const slider = document.getElementById('uiScaleSlider');
+            const val = slider.value;
+            localStorage.setItem('uiScale', val);
+            showAlert('تم تثبيت حجم الواجهة بنجاح ✓');
+        }
+
+        function loadScale() {
+            const saved = localStorage.getItem('uiScale');
+            if (saved) {
+                const val = parseInt(saved);
+                document.getElementById('uiScaleSlider').value = val;
+                document.getElementById('scaleDisplay').textContent = val + '%';
+                const scale = val / 100;
+                document.documentElement.style.setProperty('--ui-scale', scale);
+                document.documentElement.style.setProperty('--card-scale', scale);
+                document.documentElement.style.setProperty('--font-scale', scale);
+                const cards = document.querySelectorAll('.word-card');
+                cards.forEach(card => { card.style.transform = `scale(${scale})`; });
+            }
+        }
+
+        // ============================================================
+        //  Firebase - قراءة البيانات
+        // ============================================================
+
+        PLAYERS_REF.on('value', (snap) => {
+            gameState.players = snap.val() || {};
+            if (myPlayerId && gameState.players[myPlayerId]) {
+                currentPlayer.isOwner = gameState.players[myPlayerId].isOwner || false;
+                currentPlayer.name = gameState.players[myPlayerId].name || currentPlayer.name;
+                currentPlayer.avatar = gameState.players[myPlayerId].avatar || currentPlayer.avatar;
+                currentPlayer.currentRoleId = gameState.players[myPlayerId].currentRoleId || null;
+            }
+            updateLobbyUI();
+            populateGamePanels();
+
+            const leaveBtn = document.getElementById('leaveBtn');
+            const randomBtn = document.getElementById('randomTeamsBtn');
+            if (currentPlayer.isOwner) {
+                randomBtn.style.display = 'inline-block';
+            } else {
+                randomBtn.style.display = 'none';
+            }
+            if (leaveBtn.style.display === 'inline-block') {
+                randomBtn.style.display = 'none';
+            }
+
+            document.querySelectorAll('.mode-btn').forEach(btn => {
+                btn.style.opacity = currentPlayer.isOwner ? '1' : '0.5';
+                btn.style.cursor = currentPlayer.isOwner ? 'pointer' : 'not-allowed';
+            });
+            if (myPlayerId && !gameState.players[myPlayerId]) {
+                location.reload();
+            }
+            checkPlayersIntegrity();
+        });
+
+        ROLES_REF.on('value', (snap) => {
+            gameState.roles = snap.val() || {};
+            let found = false;
+            for (const rId in gameState.roles) {
+                if (gameState.roles[rId] === myPlayerId) {
+                    currentPlayer.currentRoleId = rId;
+                    found = true;
+                    break;
+                }
+            }
+            if (!found) {
+                currentPlayer.currentRoleId = null;
+                document.getElementById('leaveBtn').style.display = 'none';
+            }
+            buildRolesUI();
+            
+            // --- التعديل هنا: تحديث لاعبين اللوحة لحل مشكلة 'فارغ' بالتيمات العشوائية ---
+            populateGamePanels();
+            // ----------------------------------------------------------------------
+            
+            checkIfLobbyFull();
+
+            const leaveBtn = document.getElementById('leaveBtn');
+            const randomBtn = document.getElementById('randomTeamsBtn');
+            if (currentPlayer.currentRoleId) {
+                leaveBtn.style.display = 'inline-block';
+                randomBtn.style.display = 'none';
+            } else {
+                if (currentPlayer.isOwner) {
+                    randomBtn.style.display = 'inline-block';
+                }
+                leaveBtn.style.display = 'none';
+            }
+            checkPlayersIntegrity();
+        });
+
+        BOARD_REF.on('value', (snap) => {
+            const data = snap.val() || { words: [], colors: [], revealed: [], revealedBy: [] };
+            if (data.colors && data.colors.length === 25) {
+                actualBoardColors = data.colors;
+            }
+            renderBoard(data.words, data.colors, data.revealed, data.revealedBy);
+        });
+
+        STATE_REF.on('value', (snap) => {
+            const data = snap.val() || {};
+            
+            // --- التعديل هنا: ظهور البانر للجميع في اللحظة نفسها ---
+            const newTurn = data.currentTurn || '';
+            if (newTurn && newTurn !== previousTurn) {
+                showTurnBanner(newTurn);
+                previousTurn = newTurn;
+            }
+            currentTurn = newTurn;
+            // -------------------------------------------------------
+
+            redWordsLeft = data.redWordsLeft !== undefined ? data.redWordsLeft : 9;
+            blueWordsLeft = data.blueWordsLeft !== undefined ? data.blueWordsLeft : 8;
+            document.getElementById('redScore').innerText = redWordsLeft;
+            document.getElementById('blueScore').innerText = blueWordsLeft;
+
+            if (data.winner && !victoryShown) {
+                victoryShown = true;
+                const isBlack = data.blackWordWinner || false;
+                showVictory(data.winner, isBlack);
+            } else if (!data.winner) {
+                victoryShown = false;
+            }
+
+            if (data.gameStarted === true) {
+                document.getElementById('rolesScreen').style.display = 'none';
+                document.getElementById('gameScreen').style.display = 'flex';
+                document.body.classList.add('game-active');
+                updateTurnUI();
+                updateWriterMode();
+                if (!data.timerStarted) {
+                    STATE_REF.update({ timerStarted: true });
+                    TIMER_REF.set({ timeLeft: 60, isRunning: true });
+                }
+                document.getElementById('surrenderSettingsBtn').style.display = 'inline-block';
+            } else {
+                if (document.getElementById('gameScreen').style.display === 'flex') {
+                    document.getElementById('gameScreen').style.display = 'none';
+                    document.getElementById('rolesScreen').style.display = 'block';
+                    document.body.classList.remove('game-active');
+                    document.getElementById('surrenderSettingsBtn').style.display = 'none';
+                }
+            }
+        });
+
+        CLUE_REF.on('value', (snap) => {
+            const data = snap.val() || { word: '', num: '-' };
+            activeClue.word = data.word || '';
+            activeClue.num = data.num || '-';
+            document.getElementById('displayClueWord').innerText = activeClue.word;
+            document.getElementById('displayClueNum').innerText = activeClue.num;
+        });
+
+        TIMER_REF.on('value', (snap) => {
+            const data = snap.val() || { timeLeft: 60, isRunning: false };
+            timeLeft = data.timeLeft;
+            updateTimerDisplays();
+
+            if (data.isRunning && data.timeLeft === 0 && !timeoutProcessing) {
+                handleTimeOut();
+            }
+
+            if (data.isRunning && data.timeLeft > 0 && !timerIntervalRunning) {
+                startTurnTimer();
+            }
+            if (!data.isRunning && timerIntervalRunning) {
+                clearInterval(turnTimerInterval);
+                timerIntervalRunning = false;
+            }
+        });
+
+        COUNTDOWN_REF.on('value', (snap) => {
+            const data = snap.val() || { value: 3, isRunning: false };
+            const el = document.getElementById('countdownText');
+            if (data.isRunning) {
+                el.style.display = 'inline';
+                el.innerText = data.value;
+            } else {
+                el.style.display = 'none';
+            }
+        });
+
+        // ============================================================
+        //  دوال الواجهة – اللوبي
+        // ============================================================
+        function updateLobbyUI() {
+            const lobby = document.getElementById('playersLobby');
+            lobby.innerHTML = '';
+            for (const pid in gameState.players) {
+                const p = gameState.players[pid];
+                const crownHTML = p.isOwner ? `<span class="crown-icon">👑</span>` : '';
+                lobby.innerHTML += `
+                    <div class="player-card">
+                        ${crownHTML}
+                        <img src="${p.avatar}" class="player-avatar">
+                        <span class="player-name-label">${p.name}</span>
+                    </div>
+                `;
+            }
+        }
+
+        function buildRolesUI() {
+            const config = gameModes[currentMode];
+            let redHTML = '', blueHTML = '';
+
+            for (let i = 1; i <= config.writers; i++) {
+                const rId = `redWriter_${i}`;
+                const pid = gameState.roles[rId] || null;
+                const pObj = pid ? gameState.players[pid] : null;
+                redHTML += `
+                    <div class="role-container">
+                        <span class="role-title">الكاتب</span>
+                        <div class="role-box" id="${rId}" onclick="selectRole('${rId}')">
+                            ${pObj ? `<img src="${pObj.avatar}"><span>${pObj.name}</span>` : 'فارغ'}
+                        </div>
+                    </div>
+                `;
+            }
+            for (let i = 1; i <= config.guessers; i++) {
+                const rId = `redGuesser_${i}`;
+                const pid = gameState.roles[rId] || null;
+                const pObj = pid ? gameState.players[pid] : null;
+                redHTML += `
+                    <div class="role-container">
+                        <span class="role-title">المتوقع</span>
+                        <div class="role-box" id="${rId}" onclick="selectRole('${rId}')">
+                            ${pObj ? `<img src="${pObj.avatar}"><span>${pObj.name}</span>` : 'فارغ'}
+                        </div>
+                    </div>
+                `;
+            }
+
+            for (let i = 1; i <= config.writers; i++) {
+                const rId = `blueWriter_${i}`;
+                const pid = gameState.roles[rId] || null;
+                const pObj = pid ? gameState.players[pid] : null;
+                blueHTML += `
+                    <div class="role-container">
+                        <span class="role-title">الكاتب</span>
+                        <div class="role-box" id="${rId}" onclick="selectRole('${rId}')">
+                            ${pObj ? `<img src="${pObj.avatar}"><span>${pObj.name}</span>` : 'فارغ'}
+                        </div>
+                    </div>
+                `;
+            }
+            for (let i = 1; i <= config.guessers; i++) {
+                const rId = `blueGuesser_${i}`;
+                const pid = gameState.roles[rId] || null;
+                const pObj = pid ? gameState.players[pid] : null;
+                blueHTML += `
+                    <div class="role-container">
+                        <span class="role-title">المتوقع</span>
+                        <div class="role-box" id="${rId}" onclick="selectRole('${rId}')">
+                            ${pObj ? `<img src="${pObj.avatar}"><span>${pObj.name}</span>` : 'فارغ'}
+                        </div>
+                    </div>
+                `;
+            }
+
+            document.getElementById('redTeamContainer').innerHTML = redHTML;
+            document.getElementById('blueTeamContainer').innerHTML = blueHTML;
+        }
+
+        // ============================================================
+        //  دوال دخول اللوبي واختيار الأدوار
+        // ============================================================
+        function previewAvatar(event) {
+            const file = event.target.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    // تصغير الصورة برمجياً لتخفيف الضغط على سيرفر Firebase
+                    const img = new Image();
+                    img.onload = function() {
+                        const canvas = document.createElement('canvas');
+                        const ctx = canvas.getContext('2d');
+                        const MAX_WIDTH = 150; const MAX_HEIGHT = 150;
+                        let width = img.width; let height = img.height;
+                        
+                        if (width > height) { if (width > MAX_WIDTH) { height *= MAX_WIDTH / width; width = MAX_WIDTH; } } 
+                        else { if (height > MAX_HEIGHT) { width *= MAX_HEIGHT / height; height = MAX_HEIGHT; } }
+                        
+                        canvas.width = width; canvas.height = height;
+                        ctx.drawImage(img, 0, 0, width, height);
+                        const dataUrl = canvas.toDataURL('image/jpeg', 0.85); // دمج وضغط الصورة
+                        
+                        const previewImg = document.getElementById('avatarPreviewImg');
+                        previewImg.src = dataUrl;
+                        previewImg.style.display = 'block';
+                        document.getElementById('avatarContainer').classList.add('has-image');
+                        currentPlayer.avatar = dataUrl;
+                    };
+                    img.src = e.target.result;
+                };
+                reader.readAsDataURL(file);
+            }
+        }
+
+        function enterLobby() {
+            let nameInput = document.getElementById('playerName').value.trim();
+            nameInput = nameInput.replace(/أ|إ|آ/g, 'ا').replace(/ة/g, 'ه');
+
+            if (nameInput === '' || !currentPlayer.avatar) {
+                showAlert('الرجاء كتابة اسمك واختيار صورة الأفتار أولا !');
+                return;
+            }
+
+            currentPlayer.name = nameInput;
+            const newPlayerRef = PLAYERS_REF.push();
+            myPlayerId = newPlayerRef.key;
+
+            const playerData = { name: currentPlayer.name, avatar: currentPlayer.avatar, isOwner: false, currentRoleId: null };
+
+            newPlayerRef.set(playerData).then(() => {
+                newPlayerRef.onDisconnect().remove();
+
+                PLAYERS_REF.once('value', (snap) => {
+                    const players = snap.val() || {};
+                    const keys = Object.keys(players);
+                    if (keys.length === 1) {
+                        currentPlayer.isOwner = true;
+                        PLAYERS_REF.child(myPlayerId).update({ isOwner: true });
+                        STATE_REF.child('mode').set('2v2');
+                        COUNTDOWN_REF.set({ value: 3, isRunning: false });
+                    } else {
+                        let ownerExists = false;
+                        for (const k in players) {
+                            if (players[k].isOwner === true && k !== myPlayerId) {
+                                ownerExists = true; break;
+                            }
+                        }
+                        if (!ownerExists && keys.length > 0) {
+                            const firstKey = keys[0];
+                            PLAYERS_REF.child(firstKey).update({ isOwner: true });
+                            if (firstKey === myPlayerId) currentPlayer.isOwner = true;
+                        }
+                    }
+
+                    document.getElementById('nameScreen').style.display = 'none';
+                    document.getElementById('rolesScreen').style.display = 'block';
+                    updateLobbyUI();
+                    buildRolesUI();
+                });
+            }).catch(err => {
+                showAlert('خطأ في الاتصال: ' + err.message);
+            });
+        }
+
+        function changeMode(mode) {
+            if (!currentPlayer.isOwner) { showAlert('ابو تاج هو اللي يغير لكم الأوضاع'); return; }
+            currentMode = mode;
+            document.querySelectorAll('.mode-btn').forEach(btn => btn.classList.remove('active'));
+            document.getElementById(`btn-${mode}`).classList.add('active');
+
+            STATE_REF.child('mode').set(mode);
+
+            const config = gameModes[mode];
+            const allRoleIds = [];
+            for (const team of ['red', 'blue']) {
+                for (let i = 1; i <= config.writers; i++) allRoleIds.push(`${team}Writer_${i}`);
+                for (let i = 1; i <= config.guessers; i++) allRoleIds.push(`${team}Guesser_${i}`);
+            }
+
+            ROLES_REF.set({}).then(() => {
+                const updates = {};
+                for (const rId of allRoleIds) { updates[rId] = null; }
+                ROLES_REF.update(updates).then(() => {
+                    if (currentPlayer.currentRoleId && allRoleIds.includes(currentPlayer.currentRoleId)) {
+                        ROLES_REF.child(currentPlayer.currentRoleId).set(myPlayerId);
+                        PLAYERS_REF.child(myPlayerId).update({ currentRoleId: currentPlayer.currentRoleId });
+                    } else {
+                        currentPlayer.currentRoleId = null;
+                        PLAYERS_REF.child(myPlayerId).update({ currentRoleId: null });
+                        document.getElementById('leaveBtn').style.display = 'none';
+                    }
+                });
+            });
+
+            COUNTDOWN_REF.set({ value: 3, isRunning: false });
+            document.getElementById('countdownText').style.display = 'none';
+            clearInterval(countdownInterval);
+        }
+
+        function selectRole(roleId) {
+            if (!myPlayerId) return;
+
+            const existingPlayerId = gameState.roles[roleId];
+            if (existingPlayerId && existingPlayerId !== null && existingPlayerId !== undefined) {
+                if (existingPlayerId === myPlayerId) return;
+                showAlert('المكان محجوز من قبل لاعب آخر'); return;
+            }
+
+            if (currentPlayer.currentRoleId) {
+                ROLES_REF.child(currentPlayer.currentRoleId).set(null);
+                PLAYERS_REF.child(myPlayerId).update({ currentRoleId: null });
+            }
+
+            ROLES_REF.child(roleId).set(myPlayerId);
+            PLAYERS_REF.child(myPlayerId).update({ currentRoleId: roleId });
+            currentPlayer.currentRoleId = roleId;
+            document.getElementById('leaveBtn').style.display = 'inline-block';
+
+            COUNTDOWN_REF.update({ isRunning: false });
+            document.getElementById('countdownText').style.display = 'none';
+            clearInterval(countdownInterval);
+
+            checkIfLobbyFull();
+        }
+
+        function leaveRole() {
+            if (!myPlayerId || !currentPlayer.currentRoleId) return;
+            ROLES_REF.child(currentPlayer.currentRoleId).set(null);
+            PLAYERS_REF.child(myPlayerId).update({ currentRoleId: null });
+            currentPlayer.currentRoleId = null;
+            document.getElementById('leaveBtn').style.display = 'none';
+            COUNTDOWN_REF.update({ isRunning: false });
+            document.getElementById('countdownText').style.display = 'none';
+            clearInterval(countdownInterval);
+        }
+
+        function randomizeTeams() {
+            if (!currentPlayer.isOwner) { showAlert('فقط المالك يمكنه استخدام هذه الميزة'); return; }
+
+            const playerIds = Object.keys(gameState.players);
+            if (playerIds.length < 2) { showAlert('لا يوجد عدد كافٍ من اللاعبين لإعادة التوزيع'); return; }
+
+            const shuffled = playerIds.sort(() => Math.random() - 0.5);
+            const config = gameModes[currentMode];
+            const allRoles = [];
+            for (const team of ['red', 'blue']) {
+                for (let i = 1; i <= config.writers; i++) allRoles.push(`${team}Writer_${i}`);
+                for (let i = 1; i <= config.guessers; i++) allRoles.push(`${team}Guesser_${i}`);
+            }
+
+            ROLES_REF.set({}).then(() => {
+                const updates = {};
+                const playersToAssign = shuffled.slice(0, allRoles.length);
+                for (let i = 0; i < playersToAssign.length; i++) {
+                    updates[allRoles[i]] = playersToAssign[i];
+                }
+                ROLES_REF.update(updates).then(() => {
+                    let found = false;
+                    for (const rId in updates) {
+                        if (updates[rId] === myPlayerId) {
+                            currentPlayer.currentRoleId = rId; found = true; break;
+                        }
+                    }
+                    if (!found) {
+                        currentPlayer.currentRoleId = null;
+                        document.getElementById('leaveBtn').style.display = 'none';
+                    }
+                    showAlert('تم توزيع الأدوار عشوائياً بنجاح');
+                });
+            }).catch(err => {
+                showAlert('حدث خطأ أثناء التوزيع: ' + err.message);
+            });
+        }
+
+        function checkIfLobbyFull() {
+            const config = gameModes[currentMode];
+            let filledCount = 0;
+            for (const rId in gameState.roles) { if (gameState.roles[rId]) filledCount++; }
+
+            STATE_REF.child('gameStarted').once('value', (snap) => {
+                if (snap.val()) return;
+                if (filledCount === config.total) { startCountdown(); } 
+                else {
+                    COUNTDOWN_REF.update({ isRunning: false });
+                    document.getElementById('countdownText').style.display = 'none';
+                    clearInterval(countdownInterval);
+                }
+            });
+        }
+
+        function startCountdown() {
+            COUNTDOWN_REF.once('value', (snap) => {
+                const data = snap.val() || { value: 3, isRunning: false };
+                if (data.isRunning) return;
+
+                let count = 3;
+                COUNTDOWN_REF.set({ value: count, isRunning: true });
+
+                clearInterval(countdownInterval);
+                countdownInterval = setInterval(() => {
+                    count--;
+                    if (count > 0) { COUNTDOWN_REF.update({ value: count }); } 
+                    else {
+                        clearInterval(countdownInterval);
+                        COUNTDOWN_REF.update({ value: 0, isRunning: false });
+                        startCoreGame();
+                    }
+                }, 1000);
+            });
+        }
+
+        function startCoreGame() {
+            if (gameStartedFlag) return;
+            gameStartedFlag = true;
+
+            STATE_REF.child('gameStarted').once('value', (snap) => {
+                if (snap.val() === true) {
+                    document.getElementById('rolesScreen').style.display = 'none';
+                    document.getElementById('gameScreen').style.display = 'flex';
+                    document.body.classList.add('game-active');
+                    updateTurnUI();
+                    updateWriterMode();
+                    STATE_REF.update({ timerStarted: true });
+                    TIMER_REF.set({ timeLeft: 60, isRunning: true });
+                    document.getElementById('surrenderSettingsBtn').style.display = 'inline-block';
+                    return;
+                }
+
+                BOARD_REF.once('value', (boardSnap) => {
+                    const boardData = boardSnap.val();
+                    if (boardData && boardData.words && boardData.words.length === 25) {
+                        initGameState(); return;
+                    }
+
+                    const shuffledWords = [...massiveWordsPool].sort(() => Math.random() - 0.5);
+                    const wordsList = shuffledWords.slice(0, 25);
+
+                    let colors = [];
+                    for (let i = 0; i < 9; i++) colors.push('word-red');
+                    for (let i = 0; i < 8; i++) colors.push('word-blue');
+                    for (let i = 0; i < 7; i++) colors.push('word-neutral');
+                    colors.push('word-black');
+                    colors = colors.sort(() => Math.random() - 0.5);
+
+                    const revealed = new Array(25).fill(false);
+                    const revealedBy = new Array(25).fill(''); // إضافة قائمة لتخزين أفتارات المتوقعين
+
+                    BOARD_REF.set({
+                        words: wordsList,
+                        colors: colors,
+                        revealed: revealed,
+                        revealedBy: revealedBy
+                    }).then(() => {
+                        actualBoardColors = colors;
+                        initGameState();
+                    });
+                });
+            });
+        }
+
+        function initGameState() {
+            const stateUpdates = {
+                currentTurn: 'redWriter',
+                redWordsLeft: 9,
+                blueWordsLeft: 8,
+                gameStarted: true,
+                winner: '',
+                blackWordWinner: false,
+                timerStarted: true
+            };
+            STATE_REF.update(stateUpdates);
+
+            CLUE_REF.set({ word: '', num: '-' });
+            TIMER_REF.set({ timeLeft: 60, isRunning: true });
+            WINNER_REF.set('');
+            victoryShown = false;
+            gameCancelled = false;
+
+            document.getElementById('rolesScreen').style.display = 'none';
+            document.getElementById('gameScreen').style.display = 'flex';
+            document.body.classList.add('game-active');
+            document.getElementById('surrenderSettingsBtn').style.display = 'inline-block';
+
+            updateTurnUI();
+            updateWriterMode();
+        }
+
+        function updateWriterMode() {
+            const grid = document.getElementById('cardsGrid');
+            if (currentPlayer.currentRoleId && currentPlayer.currentRoleId.includes('Writer')) {
+                grid.classList.add('writer-mode');
+            } else {
+                grid.classList.remove('writer-mode');
+            }
+        }
+
+        // --- التعديل هنا: استقبال parameter إضافي (revealedBy) ---
+        function renderBoard(words, colors, revealed, revealedBy) {
+            const grid = document.getElementById('cardsGrid');
+            if (!words || words.length === 0) {
+                grid.innerHTML = '<div style="color:#888;font-size:24px;grid-column:1/6;grid-row:1/6;display:flex;align-items:center;justify-content:center;">جاري تجهيز اللوحة...</div>';
+                return;
+            }
+
+            const isWriter = currentPlayer.currentRoleId && currentPlayer.currentRoleId.includes('Writer');
+            let html = '';
+            for (let i = 0; i < 25; i++) {
+                const word = words[i] || '?';
+                const color = colors[i] || 'word-neutral';
+                const rev = revealed && revealed[i] === true;
+                const revBy = revealedBy && revealedBy[i] ? revealedBy[i] : '';
+
+                let displayClass = 'hidden-color';
+                if (rev) { displayClass = color; } 
+                else if (isWriter) { displayClass = color; }
+
+                const revealedClass = rev ? 'revealed' : '';
+                const btnDisplay = (currentPlayer.currentRoleId && currentPlayer.currentRoleId.includes('Guesser') && !rev) ? 'block' : 'none';
+
+                html += `
+                    <div class="word-card ${displayClass} ${revealedClass}" id="card-${i}" onclick="toggleDoubt(${i})">
+                        ${rev && revBy ? `<img src="${revBy}" class="guesser-avatar-overlay">` : ''}
+                        <div class="confirm-btn" onclick="confirmGuess(event, ${i})" style="display:${btnDisplay}"></div>
+                        <span class="word-text-box" id="word-text-${i}">${word}</span>
+                        <div class="doubt-names" id="doubt-${i}"></div>
+                    </div>
+                `;
+            }
+            grid.innerHTML = html;
+
+            if (isWriter) grid.classList.add('writer-mode');
+            else grid.classList.remove('writer-mode');
+        }
+
+        function showTurnBanner(roleType) {
+            const overlay = document.getElementById('turnBannerOverlay');
+            const banner = document.getElementById('turnBannerText');
+
+            let text = '', theme = '';
+            if (roleType === 'redWriter') { text = 'دور الكاتب الأحمر بدأ.. خل اخوياك يفهمون كلمات فريقك!'; theme = 'banner-red'; } 
+            else if (roleType === 'redGuesser') { text = 'الآن جا دور التوقع للأحمر.. سمو بالله وافهمو خويكم!'; theme = 'banner-red'; } 
+            else if (roleType === 'blueWriter') { text = 'دور الكاتب الأزرق بدأ.. خل اخوياك يفهمون كلمات فريقك!'; theme = 'banner-blue'; } 
+            else if (roleType === 'blueGuesser') { text = 'الآن جا دور التوقع للأزرق.. سمو بالله وافهمو خويكم!'; theme = 'banner-blue'; }
+
+            banner.innerText = text;
+            banner.className = 'turn-banner ' + theme;
+            overlay.style.display = 'flex';
+
+            banner.style.animation = 'none';
+            banner.offsetHeight;
+            banner.style.animation = 'slideBanner 4s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards';
+
+            setTimeout(() => { overlay.style.display = 'none'; }, 4000);
+        }
+
+        function updateTurnUI() {
+            document.querySelectorAll('.team-box').forEach(b => b.classList.remove('active-turn-box'));
+            document.querySelectorAll('.small-timer').forEach(t => t.style.visibility = 'hidden');
+            document.querySelectorAll('.confirm-btn').forEach(b => b.style.display = 'none');
+
+            document.getElementById('writerInputArea').style.display = 'none';
+            document.getElementById('guesserClueArea').style.display = 'none';
+
+            const turn = currentTurn;
+
+            if (turn === 'redWriter') {
+                document.getElementById('redWriterBox').classList.add('active-turn-box');
+                document.getElementById('redWriterTimer').style.visibility = 'visible';
+                if (currentPlayer.currentRoleId && currentPlayer.currentRoleId.includes('redWriter')) {
+                    document.getElementById('writerInputArea').style.display = 'flex';
+                }
+            } else if (turn === 'redGuesser') {
+                document.getElementById('redGuesserBox').classList.add('active-turn-box');
+                document.getElementById('redGuesserTimer').style.visibility = 'visible';
+                document.getElementById('guesserClueArea').style.display = 'flex';
+                document.getElementById('displayClueWord').innerText = activeClue.word || 'تلميح';
+                document.getElementById('displayClueNum').innerText = activeClue.num || '-';
+
+                if (currentPlayer.currentRoleId && currentPlayer.currentRoleId.includes('redGuesser')) {
+                    document.querySelectorAll('.word-card:not(.revealed) .confirm-btn').forEach(b => b.style.display = 'block');
+                    document.querySelector('.end-turn-btn').style.display = 'inline-block';
+                } else { document.querySelector('.end-turn-btn').style.display = 'none'; }
+            } else if (turn === 'blueWriter') {
+                document.getElementById('blueWriterBox').classList.add('active-turn-box');
+                document.getElementById('blueWriterTimer').style.visibility = 'visible';
+                if (currentPlayer.currentRoleId && currentPlayer.currentRoleId.includes('blueWriter')) {
+                    document.getElementById('writerInputArea').style.display = 'flex';
+                }
+            } else if (turn === 'blueGuesser') {
+                document.getElementById('blueGuesserBox').classList.add('active-turn-box');
+                document.getElementById('blueGuesserTimer').style.visibility = 'visible';
+                document.getElementById('guesserClueArea').style.display = 'flex';
+                document.getElementById('displayClueWord').innerText = activeClue.word || 'تلميح';
+                document.getElementById('displayClueNum').innerText = activeClue.num || '-';
+
+                if (currentPlayer.currentRoleId && currentPlayer.currentRoleId.includes('blueGuesser')) {
+                    document.querySelectorAll('.word-card:not(.revealed) .confirm-btn').forEach(b => b.style.display = 'block');
+                    document.querySelector('.end-turn-btn').style.display = 'inline-block';
+                } else { document.querySelector('.end-turn-btn').style.display = 'none'; }
+            }
+            updateTimerDisplays();
+        }
+
+        function updateTimerDisplays() {
+            const m = Math.floor(timeLeft / 60).toString().padStart(2, '0');
+            const s = (timeLeft % 60).toString().padStart(2, '0');
+            const timeStr = `${m}:${s}`;
+            document.getElementById('redWriterTimer').innerText = timeStr;
+            document.getElementById('redGuesserTimer').innerText = timeStr;
+            document.getElementById('blueWriterTimer').innerText = timeStr;
+            document.getElementById('blueGuesserTimer').innerText = timeStr;
+        }
+
+        function startTurnTimer() {
+            if (timerIntervalRunning) { clearInterval(turnTimerInterval); timerIntervalRunning = false; }
+            timerIntervalRunning = true;
+            turnTimerInterval = setInterval(() => {
+                TIMER_REF.once('value', (snap) => {
+                    const data = snap.val() || { timeLeft: 60, isRunning: false };
+                    if (!data.isRunning) { clearInterval(turnTimerInterval); timerIntervalRunning = false; return; }
+                    let newTime = data.timeLeft - 1;
+                    if (newTime < 0) newTime = 0;
+                    const turn = currentTurn;
+                    if (turn && currentPlayer.currentRoleId && currentPlayer.currentRoleId.includes(turn.replace('Writer', '').replace('Guesser', ''))) {
+                        TIMER_REF.update({ timeLeft: newTime });
+                    }
+                });
+            }, 1000);
+        }
+
+        function handleTimeOut() {
+            if (timeoutProcessing) return;
+            timeoutProcessing = true;
+
+            TIMER_REF.update({ isRunning: false }).then(() => {
+                let nextTurn = '';
+                const turn = currentTurn;
+                if (turn === 'redWriter') { nextTurn = 'redGuesser'; CLUE_REF.set({ word: 'وقت منتهي', num: '0' }); } 
+                else if (turn === 'redGuesser') { nextTurn = 'blueWriter'; } 
+                else if (turn === 'blueWriter') { nextTurn = 'blueGuesser'; CLUE_REF.set({ word: 'وقت منتهي', num: '0' }); } 
+                else if (turn === 'blueGuesser') { nextTurn = 'redWriter'; }
+
+                STATE_REF.update({ currentTurn: nextTurn }).then(() => {
+                    TIMER_REF.set({ timeLeft: 60, isRunning: true }).then(() => {
+                        timeoutProcessing = false;
+                        updateTurnUI();
+                    });
+                }).catch(() => { timeoutProcessing = false; });
+            }).catch(() => { timeoutProcessing = false; });
+        }
+
+        function toggleNumberPopup() {
+            const popup = document.getElementById('numbersPopup');
+            popup.style.display = popup.style.display === 'grid' ? 'none' : 'grid';
+        }
+
+        function selectNumber(num) {
+            document.getElementById('numSelectorBtn').innerText = num;
+            document.getElementById('numbersPopup').style.display = 'none';
+        }
+
+        function submitClue() {
+            const word = document.getElementById('clueWord').value.trim();
+            const num = document.getElementById('numSelectorBtn').innerText;
+            if (word === '' || num === '-') { showAlert('اكتب تلميح واختار رقم أولاً!'); return; }
+
+            CLUE_REF.set({ word: word, num: num });
+
+            const turn = currentTurn;
+            let nextTurn = '';
+            if (turn === 'redWriter') nextTurn = 'redGuesser';
+            else if (turn === 'blueWriter') nextTurn = 'blueGuesser';
+
+            if (nextTurn) {
+                currentTurn = nextTurn;
+                STATE_REF.update({ currentTurn: nextTurn }).then(() => {
+                    updateTurnUI();
+                    TIMER_REF.set({ timeLeft: 60, isRunning: true });
+                });
+            }
+
+            document.getElementById('clueWord').value = '';
+            document.getElementById('numSelectorBtn').innerText = '-';
+        }
+
+        function toggleDoubt(index) {
+            if (!currentPlayer.currentRoleId || !currentPlayer.currentRoleId.includes('Guesser')) return;
+            const turn = currentTurn;
+            const myTeam = currentPlayer.currentRoleId.includes('red') ? 'red' : 'blue';
+            if (turn !== `${myTeam}Guesser`) return;
+
+            const card = document.getElementById(`card-${index}`);
+            if (card.classList.contains('revealed')) return;
+
+            const doubtContainer = document.getElementById(`doubt-${index}`);
+            let currentDoubts = doubtContainer.innerText ? doubtContainer.innerText.split('، ') : [];
+
+            const myName = currentPlayer.name || 'أنا';
+            if (currentDoubts.includes(myName)) { currentDoubts = currentDoubts.filter(n => n !== myName); } 
+            else { currentDoubts.push(myName); }
+            doubtContainer.innerText = currentDoubts.join('، ');
+        }
+
+        function confirmGuess(event, index) {
+            event.stopPropagation();
+            if (!currentPlayer.currentRoleId || !currentPlayer.currentRoleId.includes('Guesser')) return;
+            const turn = currentTurn;
+            const myTeam = currentPlayer.currentRoleId.includes('red') ? 'red' : 'blue';
+            if (turn !== `${myTeam}Guesser`) return;
+
+            const card = document.getElementById(`card-${index}`);
+            if (card.classList.contains('revealed')) return;
+
+            BOARD_REF.once('value', (snap) => {
+                const data = snap.val() || { words: [], colors: [], revealed: [], revealedBy: [] };
+                const color = data.colors[index];
+                if (!color) return;
+
+                const revealedArr = data.revealed || [];
+                revealedArr[index] = true;
+                
+                // --- التعديل هنا: حفظ أفتار المتوقع الذي أجاب ---
+                const revealedByArr = data.revealedBy || [];
+                revealedByArr[index] = currentPlayer.avatar; 
+                
+                BOARD_REF.update({ revealed: revealedArr, revealedBy: revealedByArr });
+                // -------------------------------------------------------------------
+
+                const enemyTeam = myTeam === 'red' ? 'blue' : 'red';
+                let redLeft = redWordsLeft;
+                let blueLeft = blueWordsLeft;
+
+                if (color === `word-${myTeam}`) {
+                    if (myTeam === 'red') redLeft--; else blueLeft--;
+                    STATE_REF.update({ redWordsLeft: redLeft, blueWordsLeft: blueLeft });
+                    if (checkWinLocal(redLeft, blueLeft, myTeam)) return;
+                } else if (color === `word-${enemyTeam}`) {
+                    if (enemyTeam === 'red') redLeft--; else blueLeft--;
+                    STATE_REF.update({ redWordsLeft: redLeft, blueWordsLeft: blueLeft });
+                    if (checkWinLocal(redLeft, blueLeft, enemyTeam)) return;
+                    endGuesserTurn();
+                } else if (color === 'word-neutral') {
+                    const textSpan = document.getElementById(`word-text-${index}`);
+                    textSpan.style.transition = 'opacity 0.3s'; textSpan.style.opacity = '0';
+                    setTimeout(() => { textSpan.innerText = 'إجابة محايدة'; textSpan.style.opacity = '1'; }, 300);
+                    endGuesserTurn();
+                } else if (color === 'word-black') {
+                    const winningTeam = enemyTeam;
+                    let rL = redLeft, bL = blueLeft;
+                    if (winningTeam === 'red') rL--; else bL--;
+                    STATE_REF.update({ redWordsLeft: rL, blueWordsLeft: bL, winner: winningTeam, blackWordWinner: true });
+                    WINNER_REF.set(winningTeam);
+                }
+
+                document.getElementById(`doubt-${index}`).innerText = '';
+                card.querySelector('.confirm-btn').style.display = 'none';
+            });
+        }
+
+        function checkWinLocal(redLeft, blueLeft, lastScoredTeam) {
+            if (redLeft <= 0) {
+                STATE_REF.update({ winner: 'red', blackWordWinner: false });
+                WINNER_REF.set('red'); return true;
+            }
+            if (blueLeft <= 0) {
+                STATE_REF.update({ winner: 'blue', blackWordWinner: false });
+                WINNER_REF.set('blue'); return true;
+            }
+            return false;
+        }
+
+        function endGuesserTurnManual() {
+            if (!currentPlayer.currentRoleId || !currentPlayer.currentRoleId.includes('Guesser')) return;
+            const turn = currentTurn;
+            const myTeam = currentPlayer.currentRoleId.includes('red') ? 'red' : 'blue';
+            if (turn === `${myTeam}Guesser`) { endGuesserTurn(); }
+        }
+
+        function endGuesserTurn() {
+            document.querySelectorAll('.doubt-names').forEach(el => el.innerText = '');
+            document.querySelectorAll('.confirm-btn').forEach(b => b.style.display = 'none');
+
+            const turn = currentTurn;
+            let nextTurn = '';
+            if (turn === 'redGuesser') nextTurn = 'blueWriter';
+            else if (turn === 'blueGuesser') nextTurn = 'redWriter';
+
+            if (nextTurn) {
+                currentTurn = nextTurn;
+                STATE_REF.update({ currentTurn: nextTurn }).then(() => {
+                    updateTurnUI();
+                    TIMER_REF.set({ timeLeft: 60, isRunning: true });
+                });
+            }
+        }
+
+        function surrenderGame() {
+            if (!currentPlayer.currentRoleId) { showAlert('أنت لا تملك دوراً حالياً'); return; }
+
+            const myTeam = currentPlayer.currentRoleId.includes('red') ? 'red' : 'blue';
+            const enemyTeam = myTeam === 'red' ? 'blue' : 'red';
+            const enemyTeamName = enemyTeam === 'red' ? 'الأحمر' : 'الأزرق';
+            const myTeamName = myTeam === 'red' ? 'الأحمر' : 'الأزرق';
+
+            STATE_REF.update({ winner: enemyTeam, blackWordWinner: false });
+            WINNER_REF.set(enemyTeam);
+
+            document.getElementById('surrenderSettingsBtn').style.display = 'none';
+            closeSettings();
+
+            showAlert(`انسحب اللاعب من الفريق ${myTeamName}، الفريق ${enemyTeamName} يفوز! 🏆`);
+        }
+
+        function showVictory(winningTeam, isBlackWord = false) {
+            clearInterval(turnTimerInterval); timerIntervalRunning = false;
+            const overlay = document.getElementById('victoryOverlay');
+            const text = document.getElementById('victoryText');
+
+            const teamName = winningTeam === 'red' ? 'الأحمر' : 'الأزرق';
+            const colorCode = winningTeam === 'red' ? '#e53935' : '#039be5';
+
+            if (isBlackWord) {
+                text.innerHTML = `فاز الفريق <span style="color:${colorCode}">${teamName}</span> بسبب اختيار الكلمة السوداء`;
+            } else {
+                text.innerHTML = `فاز الفريق <span style="color:${colorCode}">${teamName}</span> 🏆`;
+            }
+
+            overlay.style.display = 'flex';
+            TIMER_REF.update({ isRunning: false });
+            clearInterval(turnTimerInterval);
+
+            setTimeout(() => { resetGame(); }, 5000);
+        }
+
+        // --- التعديل هنا: دالة الإعدادات لتثبيت الحجم ---
+        function openSettings(inGame) {
+            const overlay = document.getElementById('settingsOverlay');
+            const surrenderBtn = document.getElementById('surrenderSettingsBtn');
+
+            if (inGame) { surrenderBtn.style.display = 'inline-block'; } 
+            else { surrenderBtn.style.display = 'none'; }
+
+            const slider = document.getElementById('uiScaleSlider');
+            const display = document.getElementById('scaleDisplay');
+            
+            let currentScale = localStorage.getItem('uiScale');
+            if (!currentScale) {
+                const cssVal = getComputedStyle(document.documentElement).getPropertyValue('--ui-scale');
+                currentScale = cssVal ? Math.round(parseFloat(cssVal) * 100) : 100;
+            }
+            slider.value = currentScale;
+            display.textContent = currentScale + '%';
+
+            overlay.style.display = 'flex';
+        }
+
+        function closeSettings() { document.getElementById('settingsOverlay').style.display = 'none'; }
+
+        document.addEventListener('DOMContentLoaded', function() {
+            loadScale();
+            const slider = document.getElementById('uiScaleSlider');
+            const display = document.getElementById('scaleDisplay');
+
+            slider.addEventListener('input', function() {
+                const val = this.value;
+                display.textContent = val + '%';
+                const scale = val / 100;
+                document.documentElement.style.setProperty('--ui-scale', scale);
+                document.documentElement.style.setProperty('--card-scale', scale);
+                document.documentElement.style.setProperty('--font-scale', scale);
+                const cards = document.querySelectorAll('.word-card');
+                cards.forEach(card => { card.style.transform = `scale(${scale})`; });
+            });
+        });
+
+        function populateGamePanels() {
+            const config = gameModes[currentMode];
+            let rWriters = '', rGuessers = '', bWriters = '', bGuessers = '';
+
+            for (let i = 1; i <= config.writers; i++) {
+                const pid = gameState.roles[`redWriter_${i}`] || null;
+                if (pid && gameState.players[pid]) {
+                    const p = gameState.players[pid];
+                    rWriters += `<div class="player-mini"><img src="${p.avatar}"><span>${p.name}</span></div>`;
+                }
+                const pidB = gameState.roles[`blueWriter_${i}`] || null;
+                if (pidB && gameState.players[pidB]) {
+                    const p = gameState.players[pidB];
+                    bWriters += `<div class="player-mini"><img src="${p.avatar}"><span>${p.name}</span></div>`;
+                }
+            }
+            for (let i = 1; i <= config.guessers; i++) {
+                const pid = gameState.roles[`redGuesser_${i}`] || null;
+                if (pid && gameState.players[pid]) {
+                    const p = gameState.players[pid];
+                    rGuessers += `<div class="player-mini"><img src="${p.avatar}"><span>${p.name}</span></div>`;
+                }
+                const pidB = gameState.roles[`blueGuesser_${i}`] || null;
+                if (pidB && gameState.players[pidB]) {
+                    const p = gameState.players[pidB];
+                    bGuessers += `<div class="player-mini"><img src="${p.avatar}"><span>${p.name}</span></div>`;
+                }
+            }
+
+            document.getElementById('redWritersContent').innerHTML = rWriters || '<span style="color:#888;font-size:12px;">فارغ</span>';
+            document.getElementById('redGuessersContent').innerHTML = rGuessers || '<span style="color:#888;font-size:12px;">فارغ</span>';
+            document.getElementById('blueWritersContent').innerHTML = bWriters || '<span style="color:#888;font-size:12px;">فارغ</span>';
+            document.getElementById('blueGuessersContent').innerHTML = bGuessers || '<span style="color:#888;font-size:12px;">فارغ</span>';
+        }
+
+        STATE_REF.child('mode').on('value', (snap) => {
+            const mode = snap.val() || '2v2';
+            currentMode = mode;
+            document.querySelectorAll('.mode-btn').forEach(btn => btn.classList.remove('active'));
+            const activeBtn = document.getElementById(`btn-${mode}`);
+            if (activeBtn) activeBtn.classList.add('active');
+            buildRolesUI();
+        });
+
+        STATE_REF.child('gameStarted').on('value', (snap) => {
+            if (snap.val() === true) {
+                document.getElementById('nameScreen').style.display = 'none';
+                document.getElementById('rolesScreen').style.display = 'none';
+                document.getElementById('gameScreen').style.display = 'flex';
+                document.body.classList.add('game-active');
+                document.getElementById('surrenderSettingsBtn').style.display = 'inline-block';
+            }
+        });
+
+        setTimeout(() => {
+            if (document.documentElement.requestFullscreen) { document.documentElement.requestFullscreen().catch(() => {}); }
+        }, 500);
+
+        console.log('✅ تم تطبيق التأثيرات السينمائية وحل مشكلة العشوائي وإضافة أفتار التوقع!');
+    </script>
+</body>
+</html>
